@@ -2508,8 +2508,14 @@ struct SourceCompiler {
                 marker_owner=owner_id;
                 return;
             }
-            const auto first_run=checked_index(output.runs.size());
             const bool want_box=output.has_box_extra(node.style,output.base_font_size_px);
+            if(want_box && pending_space && paragraph != none && output.paragraphs[paragraph].run_count) {
+                const uint32_t space_style = owner_id != none ? elements[owner_id].style : block_style;
+                pending_space = false;
+                merge_barrier = true;
+                add_text(" ", space_style, ruby != none ? 1 : 0, true);
+            }
+            const auto first_run=checked_index(output.runs.size());
             if(want_box)merge_barrier=true;
             add_text(text,node.style,ruby!=none?1:0);
             if(want_box) {
@@ -2660,6 +2666,14 @@ struct SourceCompiler {
                         output.links.text.append(clean);
                         merge_barrier=true;
                     }
+                }
+                // Flush inter-element space BEFORE the inline box begins so it separates
+                // the previous run from the box instead of being drawn inside the box.
+                if (inline_box && !abs_box && pending_space && paragraph != none && output.paragraphs[paragraph].run_count) {
+                    const uint32_t space_style = node.parent != none ? elements[node.parent].style : block_style;
+                    pending_space = false;
+                    merge_barrier = true;
+                    add_text(" ", space_style, ruby != none ? 1 : 0, true);
                 }
                 owners.push_back({cell,row,table,ruby,block_style,marker_owner,checked_index(output.runs.size()),disclosure_owner,disclosure_open,href_offset,href_bytes,block,inline_box});
                 if(inline_box)merge_barrier=true;
