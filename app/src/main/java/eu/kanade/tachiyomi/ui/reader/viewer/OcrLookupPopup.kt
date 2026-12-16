@@ -97,7 +97,6 @@ import eu.kanade.tachiyomi.util.system.toast
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.drag
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.onGloballyPositioned
 import kotlinx.coroutines.CancellationException
@@ -1366,6 +1365,7 @@ fun OcrLookupPopup(
                 }
                 .pointerInput(popupSwipeToDismissPref, popupSwipeThresholdPref) {
                     if (!popupSwipeToDismissPref) return@pointerInput
+                    val touchSlop = viewConfiguration.touchSlop
                     awaitPointerEventScope {
                         while (true) {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
@@ -1378,21 +1378,44 @@ fun OcrLookupPopup(
 
                             var totalDragX = 0f
                             var totalDragY = 0f
-                            try {
-                                drag(down.id) { change ->
-                                    val delta = change.positionChange()
-                                    totalDragX += delta.x
-                                    totalDragY += delta.y
-                                    // If horizontal swipe is dominant and exceeds threshold, dismiss
-                                    if (kotlin.math.abs(totalDragX) > swipeThreshold &&
-                                        kotlin.math.abs(totalDragX) > kotlin.math.abs(totalDragY) * 1.75f
-                                    ) {
-                                        dismissPopup()
-                                        throw CancellationException("Dismissed by swipe")
+                            var axisLock = 0 // 0 = undecided, 1 = horizontal (dismiss), -1 = vertical (scroll)
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Initial)
+                                if (nativeTextSelectionActive || event.changes.count { it.pressed } > 1) {
+                                    break
+                                }
+                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                if (!change.pressed) {
+                                    if (axisLock == 1) {
+                                        change.consume()
+                                        if (kotlin.math.abs(totalDragX) > swipeThreshold) {
+                                            dismissPopup()
+                                        }
+                                    }
+                                    break
+                                }
+
+                                val delta = change.positionChange()
+                                totalDragX += delta.x
+                                totalDragY += delta.y
+
+                                if (axisLock == 0) {
+                                    val absX = kotlin.math.abs(totalDragX)
+                                    val absY = kotlin.math.abs(totalDragY)
+                                    if (absX >= touchSlop || absY >= touchSlop) {
+                                        axisLock = if (absX > absY * 1.15f) 1 else -1
                                     }
                                 }
-                            } catch (e: CancellationException) {
-                                if (e.message != "Dismissed by swipe") throw e
+
+                                if (axisLock == 1) {
+                                    change.consume()
+                                    if (kotlin.math.abs(totalDragX) > swipeThreshold) {
+                                        dismissPopup()
+                                        break
+                                    }
+                                } else if (axisLock == -1) {
+                                    break
+                                }
                             }
                         }
                     }
