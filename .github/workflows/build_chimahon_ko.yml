@@ -65,17 +65,55 @@ jobs:
         run: |
           cp app/build/outputs/apk/release/app-arm64-v8a-release-unsigned-signed.apk Chimahon-KO-arm64-v8a.apk
 
-      - name: Publish GitHub Release
+      - name: Publish GitHub Release & Patch Notes
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          git fetch --tags --force
+
+          FORK_BASE="927767b80"
+
+          build_notes() {
+            local prev_ref="$1"
+            local curr_ref="$2"
+            local curr_tag="$3"
+            local changes
+            changes="$(git log --no-merges --pretty=format:'- %s (`%h`)' "${prev_ref}..${curr_ref}")"
+            if [ -z "$changes" ]; then
+              changes="$(git log -1 --pretty=format:'- %s (`%h`)' "$curr_ref")"
+            fi
+            printf "### What's Changed\n%s\n\n**Install**: Download \`Chimahon-KO-arm64-v8a.apk\` and install on Android (installs side-by-side alongside upstream Chimahon).\n\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n" \
+              "$changes" "$GITHUB_REPOSITORY" "$prev_ref" "$curr_tag"
+          }
+
+          mapfile -t KO_TAGS < <(git tag -l 'ko-r*' --sort=version:refname)
+          PREV_REF="$FORK_BASE"
+
+          # Backfill patch notes on past ko-r* releases that still have the generic placeholder
+          for OLD_TAG in "${KO_TAGS[@]}"; do
+            BODY="$(gh release view "$OLD_TAG" --json body --jq '.body' 2>/dev/null || true)"
+            if [[ "$BODY" == Automated\ build\ from\ branch* ]]; then
+              OLD_NOTES="$(build_notes "$PREV_REF" "$OLD_TAG" "$OLD_TAG")"
+              gh release edit "$OLD_TAG" --notes "$OLD_NOTES"
+              echo "Backfilled patch notes for $OLD_TAG"
+            fi
+            PREV_REF="$OLD_TAG"
+          done
+
           SHORT_SHA="${GITHUB_SHA::7}"
           COMMIT_COUNT="$(git rev-list --count HEAD)"
           TAG="ko-r${COMMIT_COUNT}-${SHORT_SHA}"
-          gh release create "$TAG" Chimahon-KO-arm64-v8a.apk \
-            --title "Chimahon KO ($TAG)" \
-            --notes "Automated build from branch \`hachidori-ko\` (commit \`$SHORT_SHA\`)." \
-            --latest
+          NEW_NOTES="$(build_notes "$PREV_REF" "HEAD" "$TAG")"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Chimahon-KO-arm64-v8a.apk --clobber
+            gh release edit "$TAG" --title "Chimahon KO ($TAG)" --notes "$NEW_NOTES" --latest
+          else
+            gh release create "$TAG" Chimahon-KO-arm64-v8a.apk \
+              --title "Chimahon KO ($TAG)" \
+              --notes "$NEW_NOTES" \
+              --latest
+          fi
 
       - name: Upload arm64-v8a APK artifact
         uses: actions/upload-artifact@v4

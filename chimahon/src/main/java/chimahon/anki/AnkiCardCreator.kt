@@ -348,11 +348,11 @@ object AnkiCardCreator {
             }
 
             val hasWordAudioMarker = fieldMap.values.any {
-                it.contains("{${Marker.WORD_AUDIO}}") || it.contains("{${Marker.AUDIO}}")
+                templateContainsMarker(it, Marker.WORD_AUDIO, Marker.AUDIO)
             }
-            val hasSentenceAudioMarker = fieldMap.values.any { it.contains("{${Marker.SENTENCE_AUDIO}}") }
-            val hasScreenshotMarker = fieldMap.values.any { it.contains("{${Marker.SCREENSHOT}}") }
-            val hasCoverMarker = fieldMap.values.any { it.contains("{${Marker.COVER}}") }
+            val hasSentenceAudioMarker = fieldMap.values.any { templateContainsMarker(it, Marker.SENTENCE_AUDIO) }
+            val hasScreenshotMarker = fieldMap.values.any { templateContainsMarker(it, Marker.SCREENSHOT) }
+            val hasCoverMarker = fieldMap.values.any { templateContainsMarker(it, Marker.COVER) }
             val lockKey = "${dupScope.lowercase()}|${if (dupScope == "deck") effectiveDeck else ""}|${result.term.expression}"
             suspend fun duplicateDecision(): AnkiDuplicateDecision {
                 if (!dupCheck && !forceOpen) return AnkiDuplicateDecision.Insert
@@ -817,6 +817,15 @@ object AnkiCardCreator {
         )
     }
 
+    private fun templateContainsMarker(template: String, vararg names: String): Boolean {
+        if (template.isBlank()) return false
+        return MARKER_PATTERN.findAll(template).any { match ->
+            match.groupValues[1]
+                .split('|')
+                .any { candidate -> candidate.trim() in names }
+        }
+    }
+
     private fun formatField(
         template: String,
         result: LookupResult,
@@ -835,22 +844,34 @@ object AnkiCardCreator {
     ): String {
         if (template.isBlank()) return ""
         return MARKER_PATTERN.replace(template) { match ->
-            renderMarker(
-                marker = match.groupValues[1],
-                result = result,
-                cloze = cloze,
-                media = media,
-                screenshotFilename = screenshotFilename,
-                wordAudioFilename = wordAudioFilename,
-                sentenceAudioFilename = sentenceAudioFilename,
-                selectedDict = selectedDict,
-                popupSelection = popupSelection,
-                glossaryIndex = glossaryIndex,
-                styles = styles,
-                exportMedia = exportMedia,
-                exportOptions = exportOptions,
-                coverFilename = coverFilename,
-            )
+            val candidates = match.groupValues[1]
+                .split('|')
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            var rendered = ""
+            for (candidate in candidates) {
+                val value = renderMarker(
+                    marker = candidate,
+                    result = result,
+                    cloze = cloze,
+                    media = media,
+                    screenshotFilename = screenshotFilename,
+                    wordAudioFilename = wordAudioFilename,
+                    sentenceAudioFilename = sentenceAudioFilename,
+                    selectedDict = selectedDict,
+                    popupSelection = popupSelection,
+                    glossaryIndex = glossaryIndex,
+                    styles = styles,
+                    exportMedia = exportMedia,
+                    exportOptions = exportOptions,
+                    coverFilename = coverFilename,
+                )
+                if (value.isNotBlank()) {
+                    rendered = value
+                    break
+                }
+            }
+            rendered
         }
     }
 

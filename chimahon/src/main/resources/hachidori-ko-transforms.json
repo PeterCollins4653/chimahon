@@ -38265,6 +38265,7 @@
     {
       "id": "patch-doda",
       "name": "-도다",
+      "description": "Archaic/literary exclamatory ending (-도다): indeed, how ...!",
       "source": "own",
       "rules": [
         {
@@ -38295,6 +38296,7 @@
     {
       "id": "patch-geoneul",
       "name": "-거늘",
+      "description": "Literary contrastive connective (-거늘): although, whereas, yet.",
       "source": "own",
       "rules": [
         {
@@ -38325,6 +38327,7 @@
     {
       "id": "patch-obsoseo",
       "name": "-(으)옵소서",
+      "description": "Archaic humble deferential imperative (-(으)옵소서 / -소서): please grant / do ...",
       "source": "own",
       "rules": [
         {
@@ -38369,6 +38372,7 @@
     {
       "id": "patch-obnida",
       "name": "-(사/으)옵니다",
+      "description": "Archaic humble deferential declarative (-(사/으)옵니다 / -나이다 / -소이다).",
       "source": "own",
       "rules": [
         {
@@ -38462,6 +38466,7 @@
     {
       "id": "patch-guryeo",
       "name": "-구려",
+      "description": "Old-fashioned exclamatory ending (-구려): I see that ..., indeed!",
       "source": "own",
       "rules": [
         {
@@ -38491,7 +38496,8 @@
     },
     {
       "id": "patch-nani-noni",
-      "name": "-나니/-노니/-건대",
+      "name": "-나니/-노니",
+      "description": "Literary explanatory connective (-나니 / -노니): as, since, so.",
       "source": "own",
       "rules": [
         {
@@ -38529,7 +38535,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-geondae",
+      "name": "-건대",
+      "description": "Literary framing connective (-건대): as I think / see / hear ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄱㅓㄴㄷㅐ",
@@ -38542,8 +38556,9 @@
       ]
     },
     {
-      "id": "patch-eulssony-mangjeong",
-      "name": "-(으)ㄹ쏘냐/-(으)ㄹ망정",
+      "id": "patch-eulssony",
+      "name": "-(으)ㄹ쏘냐",
+      "description": "Literary rhetorical question (-(으)ㄹ쏘냐): how could ...?",
       "source": "own",
       "rules": [
         {
@@ -38565,7 +38580,15 @@
             "v",
             "adj"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-eulmangjeong",
+      "name": "-(으)ㄹ망정",
+      "description": "Literary concessive (-(으)ㄹ망정 / -(으)ㄹ지언정): even if, although.",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄹㅁㅏㅇㅈㅓㅇ",
@@ -38605,7 +38628,15 @@
             "v",
             "adj"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-euljindae",
+      "name": "-(으)ㄹ진대",
+      "description": "Literary conditional (-(으)ㄹ진대): if indeed, given that.",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄹㅈㅣㄴㄷㅐ",
@@ -38629,8 +38660,9 @@
       ]
     },
     {
-      "id": "patch-euri",
-      "name": "-(으)리까/-(으)랴/-(으)매/-(으)되",
+      "id": "patch-eurikka",
+      "name": "-(으)리까/-(으)랴",
+      "description": "Literary rhetorical or formal question (-(으)리까 / -(으)랴): would ...?",
       "source": "own",
       "rules": [
         {
@@ -38672,7 +38704,15 @@
             "v",
             "adj"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-eumae",
+      "name": "-(으)매",
+      "description": "Literary causal connective (-(으)매): because, as, when.",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅁㅐ",
@@ -38701,7 +38741,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-eudoe",
+      "name": "-(으)되",
+      "description": "Formal contrastive connective (-(으)되): although, but, while.",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄷㅗㅣ",
@@ -38739,6 +38787,7 @@
     {
       "id": "patch-quotative-daess",
       "name": "-댔어/-댔어요",
+      "description": "Contracted past declarative quotation (-다고 했어 → -댔어): said that ...",
       "source": "own",
       "rules": [
         {
@@ -38808,7 +38857,8 @@
     },
     {
       "id": "patch-quotative-raess",
-      "name": "-(으)랬어/-(으)랬어요/-래서/-재서",
+      "name": "-(으)랬어/-(으)랬어요",
+      "description": "Contracted past imperative quotation (-(으)라고 했어 → -(으)랬어): told someone to ...",
       "source": "own",
       "rules": [
         {
@@ -38864,7 +38914,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-quotative-raeseo",
+      "name": "-(으)래서",
+      "description": "Contracted causal imperative quotation (-(으)라고 해서 → -(으)래서): because someone told me to ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅇㅡㄹㅐㅅㅓ",
@@ -38882,7 +38940,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-quotative-jaeseo",
+      "name": "-재서",
+      "description": "Contracted causal suggestion quotation (-자고 해서 → -재서): because someone suggested ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅈㅐㅅㅓ",
@@ -38891,7 +38957,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-quotative-nyaeseo",
+      "name": "-냬서",
+      "description": "Contracted causal question quotation (-냐고 해서 → -냬서): because someone asked whether ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄴㅒㅅㅓ",
@@ -38901,7 +38975,15 @@
             "v",
             "adj"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-quotative-rane",
+      "name": "-(으)라네",
+      "description": "Contracted indirect imperative quotation (-(으)라고 하네 → -(으)라네): they say to ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄹㅏㄴㅔ",
@@ -38923,8 +39005,9 @@
       ]
     },
     {
-      "id": "patch-unspaced-aux-ji",
-      "name": "-지않/-지못하/-지말",
+      "id": "patch-unspaced-ji-motha",
+      "name": "-지 못하다",
+      "description": "Unspaced inability auxiliary (-지 못하다): cannot / could not ...",
       "source": "own",
       "rules": [
         {
@@ -38986,7 +39069,15 @@
             "v",
             "adj"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-unspaced-ji-anh",
+      "name": "-지 않다",
+      "description": "Unspaced negation auxiliary (-지 않다): do not / did not ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅈㅣㅇㅏㄴㅎㅇㅏㅆㅇㅓ",
@@ -39046,7 +39137,15 @@
             "v",
             "adj"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-unspaced-ji-mal",
+      "name": "-지 말다",
+      "description": "Unspaced prohibitive auxiliary (-지 말다): don't ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅈㅣㅁㅏ",
@@ -39095,8 +39194,9 @@
       ]
     },
     {
-      "id": "patch-unspaced-aux-go-geoya",
-      "name": "-고싶/-고있/-(으)ㄹ거야",
+      "id": "patch-unspaced-go-sip",
+      "name": "-고 싶다",
+      "description": "Unspaced desiderative auxiliary (-고 싶다): want to ...",
       "source": "own",
       "rules": [
         {
@@ -39143,7 +39243,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-unspaced-go-iss",
+      "name": "-고 있다",
+      "description": "Unspaced progressive auxiliary (-고 있다): be doing ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄱㅗㅇㅣㅆㅇㅓ",
@@ -39188,7 +39296,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-unspaced-eul-geoya",
+      "name": "-(으)ㄹ 거야",
+      "description": "Unspaced future/intention ending (-(으)ㄹ 거야 / -(으)ㄹ 거예요): will / going to ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㄹㄱㅓㅇㅑ",
@@ -39232,8 +39348,9 @@
       ]
     },
     {
-      "id": "patch-unspaced-aux-aeo",
-      "name": "-아/어보다/-아/어놓다/-아/어버리다",
+      "id": "patch-unspaced-aeo-boda",
+      "name": "-아/어 보다",
+      "description": "Unspaced experiential auxiliary (-아/어 보다 / -아/어 봤자): try doing / even if one tries ...",
       "source": "own",
       "rules": [
         {
@@ -39280,7 +39397,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-unspaced-aeo-beorida",
+      "name": "-아/어 버리다",
+      "description": "Unspaced completive auxiliary (-아/어 버리다): completely do / end up doing ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅂㅓㄹㅕㅆㅇㅓ",
@@ -39370,7 +39495,15 @@
           "conditionsOut": [
             "v"
           ]
-        },
+        }
+      ]
+    },
+    {
+      "id": "patch-unspaced-aeo-nohda",
+      "name": "-아/어 놓다",
+      "description": "Unspaced resultant-state auxiliary (-아/어 놓다): do and leave in place ...",
+      "source": "own",
+      "rules": [
         {
           "type": "suffix",
           "inflected": "ㅓㄴㅗㅎㅇㅏㅆㅇㅓㅇㅛ",
