@@ -76,40 +76,48 @@ jobs:
           build_notes() {
             local prev_ref="$1"
             local curr_ref="$2"
-            local curr_tag="$3"
             local changes
-            changes="$(git log --no-merges --pretty=format:'- %s (`%h`)' "${prev_ref}..${curr_ref}")"
+            changes="$(git log --no-merges --pretty=format:'- %s' "${prev_ref}..${curr_ref}" | grep -vE '^- (ci:|fix\(ci\):)' || true)"
             if [ -z "$changes" ]; then
-              changes="$(git log -1 --pretty=format:'- %s (`%h`)' "$curr_ref")"
+              changes="$(git log --no-merges --pretty=format:'- %s' "${prev_ref}..${curr_ref}")"
             fi
-            printf "### What's Changed\n%s\n\n**Install**: Download \`Chimahon-KO-arm64-v8a.apk\` and install on Android (installs side-by-side alongside upstream Chimahon).\n\n**Full Changelog**: https://github.com/%s/compare/%s...%s\n" \
-              "$changes" "$GITHUB_REPOSITORY" "$prev_ref" "$curr_tag"
+            if [ -z "$changes" ]; then
+              changes="$(git log -1 --pretty=format:'- %s' "$curr_ref")"
+            fi
+            printf "### What's Changed\n%s\n" "$changes"
           }
 
           mapfile -t KO_TAGS < <(git tag -l 'ko-r*' --sort=version:refname)
           PREV_REF="$FORK_BASE"
 
-          # Backfill patch notes on past ko-r* releases that still have the generic placeholder
+          # Backfill succinct patch notes on past ko-r* releases (old tags pointed at main/927767b, so resolve SHA from tag name)
           for OLD_TAG in "${KO_TAGS[@]}"; do
-            BODY="$(gh release view "$OLD_TAG" --json body --jq '.body' 2>/dev/null || true)"
-            if [[ "$BODY" == Automated\ build\ from\ branch* ]]; then
-              OLD_NOTES="$(build_notes "$PREV_REF" "$OLD_TAG" "$OLD_TAG")"
-              gh release edit "$OLD_TAG" --notes "$OLD_NOTES"
-              echo "Backfilled patch notes for $OLD_TAG"
+            TAG_SHA="${OLD_TAG##*-}"
+            if git rev-parse --verify "${TAG_SHA}^{commit}" >/dev/null 2>&1; then
+              CURR_REF="$TAG_SHA"
+            else
+              CURR_REF="$OLD_TAG"
             fi
-            PREV_REF="$OLD_TAG"
+            BODY="$(gh release view "$OLD_TAG" --json body --jq '.body' 2>/dev/null || true)"
+            if [[ "$BODY" == Automated\ build\ from\ branch* || "$BODY" == *"Full Changelog"* || "$BODY" == *"keep overflowed CSS rules"* ]]; then
+              OLD_NOTES="$(build_notes "$PREV_REF" "$CURR_REF")"
+              gh release edit "$OLD_TAG" --notes "$OLD_NOTES"
+              echo "Backfilled patch notes for $OLD_TAG ($CURR_REF)"
+            fi
+            PREV_REF="$CURR_REF"
           done
 
           SHORT_SHA="${GITHUB_SHA::7}"
           COMMIT_COUNT="$(git rev-list --count HEAD)"
           TAG="ko-r${COMMIT_COUNT}-${SHORT_SHA}"
-          NEW_NOTES="$(build_notes "$PREV_REF" "HEAD" "$TAG")"
+          NEW_NOTES="$(build_notes "$PREV_REF" "$SHORT_SHA")"
 
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" Chimahon-KO-arm64-v8a.apk --clobber
             gh release edit "$TAG" --title "Chimahon KO ($TAG)" --notes "$NEW_NOTES" --latest
           else
             gh release create "$TAG" Chimahon-KO-arm64-v8a.apk \
+              --target "$GITHUB_SHA" \
               --title "Chimahon KO ($TAG)" \
               --notes "$NEW_NOTES" \
               --latest
