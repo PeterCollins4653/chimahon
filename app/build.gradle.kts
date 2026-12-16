@@ -74,7 +74,8 @@ android {
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
-        applicationId = "app.chimahon"
+        applicationId = "app.chimahon.ko"
+        resValue("string", "app_name", "Chimahon KO")
 
         versionCode = releaseVersionCode ?: 3
         versionName = releaseVersionName ?: "1.1.0"

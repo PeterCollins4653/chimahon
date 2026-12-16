@@ -3,7 +3,7 @@ package chimahon.dictionary
 import chimahon.dictionary.arabic.ArabicDeinflector
 import chimahon.dictionary.chinese.ChineseDeinflector
 import chimahon.dictionary.english.EnglishDeinflector
-import chimahon.dictionary.ko.KoreanDeinflector
+import chimahon.dictionary.ko.HachidoriKoreanDeinflector
 import chimahon.dictionary.de.GermanDeinflector
 import chimahon.dictionary.fr.FrenchDeinflector
 import chimahon.dictionary.ru.RussianDeinflector
@@ -17,7 +17,7 @@ object DeinflectorRegistry {
 
     fun get(languageCode: String): Deinflector? = when (languageCode) {
         "ar" -> ArabicDeinflector
-        "ko" -> KoreanDeinflector
+        "ko" -> HachidoriKoreanDeinflector
         "en" -> EnglishDeinflector
         "zh" -> ChineseDeinflector
         "de" -> GermanDeinflector
