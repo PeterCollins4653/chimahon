@@ -112,9 +112,38 @@ internal class NativeTermCard(val card: TermCard, val pieces: List<NativeCardPie
 private fun Color.cssHex(): String = "#" + Integer.toUnsignedString(toArgb() and 0xFFFFFF, 16).padStart(6, '0')
 
 private val cardTagWhitespace = Regex("\\s+")
+private fun resolveTagCategory(label: String): String {
+    val t = label.lowercase()
+    if (t.contains("arch") || t.contains("obs") || t.contains("hist")) return "archaism"
+    if (t == "p" || t.contains("popular")) return "popular"
+    if (t.contains("freq")) return "frequent"
+    if (t.contains("col") || t.contains("pol") || t.contains("hon") || t.contains("fam")) return "style"
+    if (t.contains("dial")) return "dialect"
+    if (t.contains("v5") || t.contains("v1") || t.contains("adj") || t.contains("n") || t.contains("adv")) return "partOfSpeech"
+    return "default"
+}
+
 private fun NativeCardBuilder.tagChip(value: String) {
     element("span", "tag") {
-        element("span", "tag-label") { text(value) }
+        attribute("data-category", resolveTagCategory(value))
+        attribute("data-details", value)
+        element("span", "tag-label") {
+            element("span", "tag-label-content") { text(value) }
+        }
+    }
+}
+
+private fun NativeCardBuilder.dictChevronImage(expanded: Boolean, color: String) {
+    val path = if (expanded) {
+        "M16.59 8.59L12 13.17 7.41 8.59 6 10l6 6 6-6z"
+    } else {
+        "M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z"
+    }
+    val svg = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path fill='$color' d='$path'/></svg>"
+    element("img") {
+        property("path", "data:image/svg+xml;base64," + Base64.encodeToString(svg.toByteArray(), Base64.NO_WRAP))
+        property("width", "1.1"); property("height", "1.1"); property("sizeUnits", "em")
+        text("")
     }
 }
 
@@ -149,7 +178,7 @@ internal fun nativeCardPieces(card: TermCard, presentation: TermCardPresentation
     }
     val iconReserveDp = if (chromeStyle.iconGroupHidden || (chromeStyle.audioBtnHidden && chromeStyle.ankiAddHidden && chromeStyle.ankiOpenHidden)) 0 else 84
     addSource(headwordCardSource(card.expression, card.reading, headClass),
-        before = 0, after = 2, assignedWidth = (width - px(iconReserveDp)).coerceAtLeast(1))
+        before = 0, after = 6, assignedWidth = (width - px(iconReserveDp)).coerceAtLeast(1))
     if (tags.isNotEmpty()) add(before = 2) {
         element("div", "headword-tag-list") { tags.take(8).forEach { tagChip(it) } }
     }
@@ -199,10 +228,11 @@ internal fun nativeCardPieces(card: TermCard, presentation: TermCardPresentation
         element("div", "entry-body-section frequency-top-section") {
             attribute("data-section-type", "frequencies")
             frequencies.forEach { chip ->
-                element("span", "tag frequency-group-item") {
+                val hasBody = !chip.body.isNullOrBlank()
+                element("span", if (hasBody) "tag tag-has-body frequency-group-item" else "tag frequency-group-item") {
                     attribute("data-category", "frequency")
-                    val hasBody = !chip.body.isNullOrBlank()
                     element("span", "tag-label") {
+                        if (hasBody) attribute("style", "border-top-right-radius:0;border-bottom-right-radius:0")
                         element("span", "tag-label-content") { text(chip.label) }
                     }
                     if (hasBody) {
@@ -310,7 +340,7 @@ internal fun nativeCardPieces(card: TermCard, presentation: TermCardPresentation
                 attribute("data-dictionary", group.dictName)
                 attribute("data-collapsed", if (expanded) "false" else "true")
                 element("div", "dictionary-header") {
-                    element("span", "dict-arrow") { text(if (expanded) "\u25be " else "\u25b8 ") }
+                    element("span", "dict-arrow") { dictChevronImage(expanded, layout.secondary.cssHex()) }
                     element("span", "dict-name-label") { text(group.title) }
                 }
             }
@@ -327,10 +357,21 @@ internal fun nativeCardPieces(card: TermCard, presentation: TermCardPresentation
             val defTags = presentation.groups[groupIndex].definitionTags[glossIndex]
             val left = if (group.glosses.size == 1) 0 else multiDefIndentDp
             val glossWidth = (width - px(left)).coerceAtLeast(1)
-            if (defTags.isNotEmpty()) add(group = groupIndex, expanded = true, left = left, before = 3, after = 2,
-                assignedWidth = glossWidth) {
-                element("div", "definition-tag-list") { defTags.forEach { tagChip(it) } }
-            }
+            if (defTags.isNotEmpty()) parts.add(
+                NativeCardPiece(
+                    nativeCardSource {
+                        element("div", "definition-tag-list") { defTags.forEach { tagChip(it) } }
+                    },
+                    presentation.groups[groupIndex].css,
+                    glossWidth,
+                    group.dictName,
+                    groupIndex,
+                    true,
+                    px(left),
+                    px(3),
+                    px(2),
+                ),
+            )
             parts.add(NativeCardPiece(group.parsedGlosses[glossIndex], presentation.groups[groupIndex].css,
                 glossWidth, group.dictName, groupIndex, true, px(left),
                 if (defTags.isEmpty()) px(3) else 0, px(3), definitionIndex = glossIndex + 1))
@@ -581,9 +622,7 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
         /* Chrome follows the drawing by one frame: the first composition of a card then only builds
            the native view, which is what the popup must show; the audio and Anki controls arrive on
            the next frame instead of delaying the first draw. */
-        var chrome by remember(model) { mutableStateOf(false) }
-        LaunchedEffect(model) { androidx.compose.runtime.withFrameNanos { }; chrome = true }
-        if (chrome && !chromeStyle.iconGroupHidden && headHeight > 0.dp) Row(
+        if (!chromeStyle.iconGroupHidden && headHeight > 0.dp) Row(
             modifier = Modifier.align(Alignment.TopEnd).offset(y = topOffset + ((headHeight - btnSize) / 2).coerceAtLeast(0.dp)),
             horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(btnGap),
         ) {
