@@ -55,8 +55,8 @@ import kotlin.math.max
 // ─── Commands ─────────────────────────────────────────────────────────────────
 
 sealed interface WebViewCommand {
-    data class LoadChapter(val url: String, val progress: Double) : WebViewCommand
-    data class LoadChapterHtml(val url: String, val html: String, val progress: Double) : WebViewCommand
+    data class LoadChapter(val url: String, val progress: Double, val fragment: String? = null) : WebViewCommand
+    data class LoadChapterHtml(val url: String, val html: String, val progress: Double, val fragment: String? = null) : WebViewCommand
     data class JumpToFragment(val fragment: String) : WebViewCommand
     data class UpdateTextColor(val hex: String?) : WebViewCommand
     data class ChangeMode(val continuous: Boolean) : WebViewCommand
@@ -742,12 +742,48 @@ class ReaderViewModel(
         return href.substringAfterLast("/").substringBefore(".")
     }
 
+    private fun percentDecodePath(raw: String): String {
+        if (!raw.contains('%')) return raw
+        val out = java.io.ByteArrayOutputStream(raw.length)
+        var i = 0
+        while (i < raw.length) {
+            val c = raw[i]
+            if (c == '%' && i + 2 < raw.length) {
+                val hi = Character.digit(raw[i + 1], 16)
+                val lo = Character.digit(raw[i + 2], 16)
+                if (hi >= 0 && lo >= 0) {
+                    out.write((hi shl 4) or lo)
+                    i += 3
+                    continue
+                }
+            }
+            out.write(c.toString().toByteArray(Charsets.UTF_8))
+            i++
+        }
+        return out.toString("UTF-8")
+    }
+
+    private fun normalizeEpubPath(raw: String): String {
+        val clean = percentDecodePath(raw.substringBefore('#').substringBefore('?').trim()).replace('\\', '/')
+        if (clean.isEmpty()) return ""
+        val stack = ArrayDeque<String>()
+        for (seg in clean.split('/')) {
+            when {
+                seg.isEmpty() || seg == "." -> {}
+                seg == ".." -> if (stack.isNotEmpty()) stack.removeLast()
+                else -> stack.addLast(seg)
+            }
+        }
+        return stack.joinToString("/")
+    }
+
     private fun findTocLabel(toc: List<chimahon.novel.data.epub.TocEntry>, href: String): String? {
-        val fileName = href.substringAfterLast("/")
+        val targetNorm = normalizeEpubPath(href)
+        if (targetNorm.isEmpty()) return null
+        val targetFile = targetNorm.substringAfterLast('/')
         for (entry in toc) {
-            val entryHref = entry.href ?: continue
-            // Check if the href ends with the same file name
-            if (entryHref.endsWith(fileName) || entryHref.contains(fileName.substringBefore("."))) {
+            val entryNorm = entry.href?.let { normalizeEpubPath(it) }.orEmpty()
+            if (entryNorm.isNotEmpty() && (entryNorm == targetNorm || entryNorm.endsWith("/$targetNorm") || targetNorm.endsWith("/$entryNorm") || entryNorm.substringAfterLast('/') == targetFile)) {
                 return entry.label
             }
             val found = findTocLabel(entry.children, href)
@@ -771,18 +807,35 @@ class ReaderViewModel(
     }
 
     fun getSpineIndexForHref(href: String): Int? {
-        val decodedHref = java.net.URLDecoder.decode(href.substringBefore('#').substringBefore('?'), "UTF-8")
-        val fileName = decodedHref.substringAfterLast("/")
+        val targetNorm = normalizeEpubPath(href)
+        if (targetNorm.isEmpty()) return null
+        val targetSegs = targetNorm.split('/')
 
+        var bestIndex: Int? = null
+        var bestScore = 0
         for (i in 0 until document.linearSpineItems.size) {
             val chapterHref = document.getChapterHref(i) ?: continue
-            val chapterFileName = chapterHref.substringAfterLast("/")
+            val chapterNorm = normalizeEpubPath(chapterHref)
+            if (chapterNorm == targetNorm) return i
 
-            if (chapterHref.endsWith(decodedHref) || chapterFileName == fileName) {
-                return i
+            if (chapterNorm.endsWith("/$targetNorm") || targetNorm.endsWith("/$chapterNorm")) {
+                val score = 1000 + minOf(chapterNorm.length, targetNorm.length)
+                if (score > bestScore) {
+                    bestScore = score
+                    bestIndex = i
+                }
+                continue
+            }
+
+            val chapterSegs = chapterNorm.split('/')
+            val common = targetSegs.reversed().zip(chapterSegs.reversed())
+                .takeWhile { (a, b) -> a == b }.size
+            if (common > bestScore) {
+                bestScore = common
+                bestIndex = i
             }
         }
-        return null
+        return bestIndex
     }
 
     fun saveBookmark(progress: Double, updateTracker: Boolean = true, force: Boolean = false) {
@@ -1090,17 +1143,25 @@ class ReaderViewModel(
         return true
     }
 
-    fun jumpToChapter(spineIndex: Int, fragment: String? = null) {
+    fun jumpToChapter(spineIndex: Int, fragment: String? = null, resetProgress: Boolean = false) {
         chapterTransition = null
         if (spineIndex == index) {
-            loadChapter(spineIndex, 0.0, fragment)
+            if (!fragment.isNullOrEmpty()) {
+                bridge.send(WebViewCommand.JumpToFragment(fragment))
+            } else {
+                loadChapter(spineIndex, 0.0, null)
+            }
             return
         }
         // Jumping away (list, links) is not finishing: same rule as above.
         saveBookmark(currentProgress)
+        if (resetProgress || !fragment.isNullOrEmpty()) {
+            loadChapter(spineIndex, 0.0, fragment)
+            return
+        }
         // Manga `requestedPage` parity: land on the stored position, not zero.
         scope.launch {
-            loadChapter(spineIndex, storedProgressFor(spineIndex), fragment)
+            loadChapter(spineIndex, storedProgressFor(spineIndex), null)
         }
     }
 
@@ -1139,7 +1200,7 @@ class ReaderViewModel(
             ) {
                 // Save progress before jumping so stats are consistent
                 saveBookmark(currentProgress)
-                jumpToChapter(i, fragment.ifEmpty { null })
+                jumpToChapter(i, fragment.ifEmpty { null }, resetProgress = true)
                 return
             }
         }
@@ -1278,13 +1339,13 @@ class ReaderViewModel(
         return "file://${File(baseDir, href).absolutePath.replace("\\", "/")}"
     }
 
-    private fun sendChapter(html: String) {
+    private fun sendChapter(html: String, fragment: String? = null) {
         // Throw (don't silently drop): callers map failure to the error card,
         // otherwise the overlay would spin on loading forever.
         val fileUrl = chapterFileUrl(index) ?: throw IllegalStateException("Couldn't load chapter")
         val chapterTitle = getCurrentChapterTitle()
         bridge.updateState(fileUrl, currentProgress, chapterTitle)
-        bridge.send(WebViewCommand.LoadChapterHtml(fileUrl, sanitizeReaderHtml(html), currentProgress))
+        bridge.send(WebViewCommand.LoadChapterHtml(fileUrl, sanitizeReaderHtml(html), currentProgress, fragment))
     }
 
     private fun prefetchAround(center: Int) {
@@ -1342,10 +1403,7 @@ class ReaderViewModel(
                 statisticsTracker.resetBaseline(calculateExploredCharCount(effectiveProgress))
                 saveBookmark(effectiveProgress, updateTracker = false, force = true)
                 chapterTransition = null
-                sendChapter(html)
-                if (!fragment.isNullOrEmpty()) {
-                    bridge.send(WebViewCommand.JumpToFragment(fragment))
-                }
+                sendChapter(html, fragment)
                 prefetchAround(newIndex)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e

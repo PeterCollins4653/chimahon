@@ -52,16 +52,17 @@ fun ChapterListSheet(
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     items(toc) { entry ->
-                        val spineIndex = entry.href?.let { viewModel.getSpineIndexForHref(it) } ?: 0
-                        val isCurrent = spineIndex == viewModel.index
+                        val resolvedSpineIndex = entry.href?.let { viewModel.getSpineIndexForHref(it) }
+                        val spineIndex = resolvedSpineIndex ?: -1
+                        val isCurrent = spineIndex >= 0 && spineIndex == viewModel.index
                         val title = entry.label
                         val fragment = entry.href?.substringAfter('#', "")?.takeIf { it.isNotEmpty() }
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clickable {
-                                    viewModel.jumpToChapter(spineIndex, fragment)
+                                .clickable(enabled = spineIndex >= 0) {
+                                    viewModel.jumpToChapter(spineIndex, fragment, resetProgress = true)
                                     onDismiss()
                                 }
                                 .padding(horizontal = 24.dp, vertical = 16.dp),
@@ -104,7 +105,7 @@ fun ChapterListSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable {
-                                    viewModel.jumpToChapter(index)
+                                    viewModel.jumpToChapter(index, resetProgress = true)
                                     onDismiss()
                                 }
                                 .padding(horizontal = 24.dp, vertical = 16.dp),

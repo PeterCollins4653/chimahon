@@ -214,6 +214,7 @@ fun ReaderWebView(
 
                     override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                         Log.d("ReaderWebView", "onPageStarted: url=$url")
+                        beginRestore()
                         alpha = 0f
                         visibility = View.VISIBLE
                         lastLoadedUrl = null
@@ -286,11 +287,13 @@ fun ReaderWebView(
                 when (command) {
                     is WebViewCommand.LoadChapter -> {
                         v.pendingProgress = command.progress
+                        v.pendingFragment = command.fragment
                         v.currentUrl = command.url
                         v.loadChapter(command.url)
                     }
                     is WebViewCommand.LoadChapterHtml -> {
                         v.pendingProgress = command.progress
+                        v.pendingFragment = command.fragment
                         v.currentUrl = command.url
                         v.loadChapterHtml(command.url, command.html)
                     }
@@ -389,7 +392,15 @@ private class ReaderAndroidWebView(
 
     var currentUrl: String? = null
     var pendingProgress: Double = 0.0
+    var pendingFragment: String? = null
+    private var isRestoring: Boolean = false
+    private var syncProgressAfterRestore: Boolean = false
     var lastAppliedSettings: ReaderSettings = readerSettings
+
+    fun beginRestore() {
+        isRestoring = true
+        removeCallbacks(reportProgressRunnable)
+    }
 
     internal var lastLoadedUrl: String? = null
     internal var lastLoadedWidth: Int = -1
@@ -400,8 +411,9 @@ private class ReaderAndroidWebView(
 
     private var lastProgressReportTime = 0L
     private val reportProgressRunnable = Runnable {
-        if (continuousMode && !isImageOnly) {
+        if (!isRestoring && continuousMode && !isImageOnly) {
             evaluateJavascript("(function() { return window.hoshiReader.calculateProgress(); })()") { p ->
+                if (isRestoring) return@evaluateJavascript
                 p?.trim()?.trim('"')?.toDoubleOrNull()?.let {
                     pendingProgress = it
                     onProgressChanged(it)
@@ -421,7 +433,7 @@ private class ReaderAndroidWebView(
             onScrollMoved()
         }
 
-        if (continuousMode && !isImageOnly) {
+        if (!isRestoring && continuousMode && !isImageOnly) {
             val now = System.currentTimeMillis()
             if (now - lastProgressReportTime > 1000L) {
                 lastProgressReportTime = now
@@ -474,6 +486,16 @@ private class ReaderAndroidWebView(
         onRestoreCompleted = { epoch ->
             post {
                 if (epoch == restoreEpoch || epoch == 0) {
+                    isRestoring = false
+                    if (syncProgressAfterRestore) {
+                        syncProgressAfterRestore = false
+                        evaluateJavascript("(function() { return window.hoshiReader ? window.hoshiReader.calculateProgress() : 0; })()") { p ->
+                            p?.trim()?.trim('"')?.toDoubleOrNull()?.let {
+                                pendingProgress = it
+                                onProgressChanged(it)
+                            }
+                        }
+                    }
                     alpha = 0f
                     visibility = View.VISIBLE
                     animate().cancel()
@@ -560,6 +582,7 @@ private class ReaderAndroidWebView(
         lastLoadedWidth = width
         lastLoadedHeight = height
         lastLoadedVerticalWriting = vw
+        beginRestore()
 
         visibility = View.INVISIBLE
 
@@ -607,6 +630,7 @@ private class ReaderAndroidWebView(
         lastLoadedWidth = width
         lastLoadedHeight = height
         lastLoadedVerticalWriting = vw
+        beginRestore()
 
         visibility = View.INVISIBLE
 
@@ -660,22 +684,64 @@ private class ReaderAndroidWebView(
         if (!ih || ih > viewH + 2) ih = viewH;
     """.trimIndent()
 
+    private fun buildFragmentRestoreAction(fragment: String?, vw: Boolean): String {
+        if (fragment.isNullOrEmpty()) {
+            return "window.hoshiReader.restoreProgress($pendingProgress, ${if (vw) "true" else "false"});"
+        }
+        syncProgressAfterRestore = true
+        val escapedId = fragment.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"")
+        return """
+            (document.fonts && document.fonts.ready ? document.fonts.ready.catch(function() {}) : Promise.resolve()).then(function() {
+                var el = document.getElementById('$escapedId') || document.querySelector('[name="$escapedId"]');
+                if (el) {
+                    if (window.hoshiReader && !window.hoshiReader.continuousMode) {
+                        var ctx = window.hoshiReader.getScrollContext();
+                        var rect = el.getBoundingClientRect();
+                        var target = window.hoshiReader.getPagePosition(ctx) + (ctx.vertical ? rect.top : rect.left);
+                        var aligned = window.hoshiReader.alignToPage(ctx, target);
+                        var snapped = window.hoshiReader.setPagePosition(ctx, aligned);
+                        window.hoshiReader.registerSnapScroll(snapped);
+                    } else {
+                        el.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'start' });
+                    }
+                    if (window.hoshiReader && window.hoshiReader.notifyRestoreComplete) {
+                        window.hoshiReader.notifyRestoreComplete();
+                    }
+                } else {
+                    window.hoshiReader.restoreProgress($pendingProgress, ${if (vw) "true" else "false"});
+                }
+            });
+        """.trimIndent()
+    }
+
     fun jumpToFragment(fragment: String) {
-        val escapedId = fragment.replace("\\", "\\\\").replace("'", "\\'")
+        val escapedId = fragment.replace("\\", "\\\\").replace("'", "\\'").replace("\"", "\\\"")
         val js = """
             (function() {
                 var el = document.getElementById('$escapedId')
                     || document.querySelector('[name="$escapedId"]');
                 if (el) {
-                    el.scrollIntoView({ behavior: 'instant', block: 'start' });
                     if (window.hoshiReader && !window.hoshiReader.continuousMode) {
                         var ctx = window.hoshiReader.getScrollContext();
-                        window.hoshiReader.setPagePosition(ctx, window.hoshiReader.alignToPage(ctx, window.hoshiReader.getPagePosition(ctx)));
+                        var rect = el.getBoundingClientRect();
+                        var target = window.hoshiReader.getPagePosition(ctx) + (ctx.vertical ? rect.top : rect.left);
+                        var aligned = window.hoshiReader.alignToPage(ctx, target);
+                        var snapped = window.hoshiReader.setPagePosition(ctx, aligned);
+                        window.hoshiReader.registerSnapScroll(snapped);
+                    } else {
+                        el.scrollIntoView({ behavior: 'instant', block: 'start', inline: 'start' });
                     }
+                    return window.hoshiReader ? window.hoshiReader.calculateProgress() : null;
                 }
+                return null;
             })();
         """.trimIndent()
-        evaluateJavascript(js, null)
+        evaluateJavascript(js) { p ->
+            p?.trim()?.trim('"')?.toDoubleOrNull()?.let {
+                pendingProgress = it
+                onProgressChanged(it)
+            }
+        }
     }
 
     private fun buildBaseCSS(): String = buildString {
@@ -1032,7 +1098,7 @@ private class ReaderAndroidWebView(
                 Promise.all(imagePromises)
                     .then(function() { return settlePromise; })
                     .then(function() {
-                        window.hoshiReader.restoreProgress($pendingProgress, ${if (vw) "true" else "false"});
+                        ${buildFragmentRestoreAction(pendingFragment.also { pendingFragment = null }, vw)}
                     });
             })();
         """.trimIndent()
@@ -1269,7 +1335,7 @@ private class ReaderAndroidWebView(
                 Promise.all(imagePromises)
                     .then(function() { return settlePromise; })
                     .then(function() {
-                        window.hoshiReader.restoreProgress($pendingProgress, ${if (vw) "true" else "false"});
+                        ${buildFragmentRestoreAction(pendingFragment.also { pendingFragment = null }, vw)}
                     });
             })();
         """.trimIndent()
