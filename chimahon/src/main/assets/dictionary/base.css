@@ -245,16 +245,33 @@ body {
   color: #fff !important;
 }
 
+/* Chimahon KO: crisp split-pill frequency badges */
+.frequency-top-section .tag[data-category="frequency"],
+.frequency-group-item[data-category="frequency"] {
+  margin-right: 6px;
+  margin-bottom: 5px;
+}
+
 .frequency-top-section .tag[data-category="frequency"] .tag-label,
 .frequency-group-item[data-category="frequency"] .tag-label {
-  background-color: color-mix(in srgb, var(--secondary) 10%, var(--bg));
+  background-color: color-mix(in srgb, var(--secondary) 12%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--secondary) 24%, var(--bg));
+  border-radius: 5px;
+  padding: 2px 6px;
+  font-weight: 500;
   color: var(--secondary) !important;
 }
 
 .frequency-top-section .tag[data-category="frequency"] .tag-body,
 .frequency-group-item[data-category="frequency"] .tag-body {
-  background-color: color-mix(in srgb, var(--secondary) 15%, var(--bg));
-  color: var(--secondary) !important;
+  background-color: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--bg));
+  border-left: none;
+  border-radius: 0 5px 5px 0;
+  padding: 2px 6px;
+  margin-left: 0;
+  font-weight: 700;
+  color: var(--fg) !important;
 }
 
 .tag.selected .tag-label {

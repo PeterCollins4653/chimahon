@@ -232,7 +232,7 @@ internal fun nativeCardPieces(card: TermCard, presentation: TermCardPresentation
                 element("span", if (hasBody) "tag tag-has-body frequency-group-item" else "tag frequency-group-item") {
                     attribute("data-category", "frequency")
                     element("span", "tag-label") {
-                        if (hasBody) attribute("style", "border-top-right-radius:0;border-bottom-right-radius:0")
+                        if (hasBody) attribute("style", "border-radius:5px 0 0 5px")
                         element("span", "tag-label-content") { text(chip.label) }
                     }
                     if (hasBody) {
