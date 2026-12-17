@@ -4,7 +4,7 @@ import chimahon.dictionary.arabic.ArabicDeinflector
 import chimahon.dictionary.chinese.ChineseDeinflector
 import chimahon.dictionary.english.EnglishDeinflector
 import chimahon.dictionary.ko.HachidoriKoreanDeinflector
-import chimahon.dictionary.de.GermanDeinflector
+import chimahon.dictionary.de.HachidoriGermanDeinflector
 import chimahon.dictionary.fr.FrenchDeinflector
 import chimahon.dictionary.ru.RussianDeinflector
 import chimahon.dictionary.es.SpanishDeinflector
@@ -20,7 +20,7 @@ object DeinflectorRegistry {
         "ko" -> HachidoriKoreanDeinflector
         "en" -> EnglishDeinflector
         "zh" -> ChineseDeinflector
-        "de" -> GermanDeinflector
+        "de" -> HachidoriGermanDeinflector
         "fr" -> FrenchDeinflector
         "ru" -> RussianDeinflector
         "es" -> SpanishDeinflector

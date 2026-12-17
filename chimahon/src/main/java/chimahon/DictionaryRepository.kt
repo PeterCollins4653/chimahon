@@ -207,6 +207,29 @@ class DictionaryRepository(
                     finalResults.addAll(substringResults)
                 }
             }
+            if (effectiveLang == "de") {
+                val leadWord = chimahon.dictionary.de.GermanCompoundSplitter.leadingGermanWord(query)
+                val hasFullWordMatch = leadWord.length >= 7 && finalResults.any { it.matched.length >= leadWord.length }
+                if (leadWord.length >= 7 && !hasFullWordMatch) {
+                    val split = chimahon.dictionary.de.GermanCompoundSplitter.split(leadWord) { term ->
+                        HoshiDicts.hasTerm(activeSession, term)
+                    }
+                    if (split != null) {
+                        val compoundResults = listOf(split.head, split.modifier).distinct().flatMap { part ->
+                            LookupProfiler.section(requestId, "jni.query") { HoshiDicts.query(activeSession, part) }.map { termResult ->
+                                chimahon.LookupResult(
+                                    matched = leadWord,
+                                    deinflected = part,
+                                    process = arrayOf("compound"),
+                                    term = termResult,
+                                    preprocessorSteps = 0,
+                                )
+                            }
+                        }
+                        finalResults.addAll(0, compoundResults)
+                    }
+                }
+            }
             val resolution = resolveDictionaryDeinflections(
                 rawResults = finalResults,
                 queryTerms = { candidate ->
