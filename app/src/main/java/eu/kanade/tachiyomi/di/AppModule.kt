@@ -56,9 +56,6 @@ import eu.kanade.tachiyomi.util.LocalHttpServerHolder
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import exh.eh.EHentaiUpdateHelper
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
 import nl.adaptivity.xmlutil.XmlDeclMode.Charset
@@ -356,13 +353,13 @@ class AppModule(val app: Application) : InjektModule {
         // <-- AM (CONNECTIONS)
 
         // Asynchronously init expensive components for a faster cold start
-        CoroutineScope(Dispatchers.IO).launch {
-            get<NetworkHelper>()
-            get<Database>()
-        }
         ContextCompat.getMainExecutor(app).execute {
+            get<NetworkHelper>()
+
             get<SourceManager>()
             get<AnimeSourceManager>()
+
+            get<Database>()
 
             get<DownloadManager>()
             get<AnimeDownloadManager>()

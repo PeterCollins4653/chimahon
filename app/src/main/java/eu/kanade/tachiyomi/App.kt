@@ -126,16 +126,15 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
     @SuppressLint("LaunchActivityFromNotification")
     override fun onCreate() {
         super<Application>.onCreate()
-        val processName = currentProcessName()
-        if (processName == "$packageName:tile" || processName == "$packageName:error_handler") return
-
-        GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
+        if (currentProcessName() == "$packageName:tile") return
 
         patchInjekt()
 
         // KMK -->
         if (isDebugBuildType) Timber.plant(Timber.DebugTree())
         // KMK <--
+
+        GlobalExceptionHandler.initialize(applicationContext, CrashActivity::class.java)
 
         // TLS 1.3 support for Android < 10
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
