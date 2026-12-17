@@ -39137,6 +39137,16 @@
             "v",
             "adj"
           ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅣㅇㅏㄴㅎㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ]
         }
       ]
     },
@@ -39397,6 +39407,39 @@
           "conditionsOut": [
             "v"
           ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅏㅂㅗㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅓㅂㅗㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅎㅐㅂㅗㄷㅏ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ]
         }
       ]
     },
@@ -39495,6 +39538,39 @@
           "conditionsOut": [
             "v"
           ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅏㅂㅓㄹㅣㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅓㅂㅓㄹㅣㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅎㅐㅂㅓㄹㅣㄷㅏ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ]
         }
       ]
     },
@@ -39538,6 +39614,193 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "patch-noun-copula",
+      "name": "-이다 (copula)",
+      "description": "Noun + copula (-이다 / -야 / -이야 / -예요 / -에요 / -이에요 / -이예요 / -라도 / -이라고 / -입니다): is / be ...",
+      "source": "own",
+      "rules": [
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㄷㅏ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅑ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㅇㅑ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅖㅇㅛ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅔㅇㅛ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㅇㅔㅇㅛ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㅇㅖㅇㅛ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅏㄷㅗ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㄹㅏㄱㅗ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㅂㄴㅣㄷㅏ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㅂㄴㅣㄷㅏㅁㅏㄴ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "patch-anida-variants",
+      "name": "아니다 (contractions)",
+      "description": "Spoken contractions and common spelling variants of 아니다 (아녜요 / 아녀요 / 아니예요 / 아니였다).",
+      "source": "own",
+      "rules": [
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅏㄴㅖㅇㅛ",
+          "deinflected": "ㅇㅏㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅏㄴㅕㅇㅛ",
+          "deinflected": "ㅇㅏㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅏㄴㅣㅇㅖㅇㅛ",
+          "deinflected": "ㅇㅏㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅏㄴㅣㅇㅕㅆㄷㅏ",
+          "deinflected": "ㅇㅏㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "patch-copula-formal",
+      "name": "입니다만 / -아서",
+      "description": "Formal copula with contrastive particle (입니다만 → 이다) and regular ㅏ-stem -아서 connective (나아서 → 나다).",
+      "source": "own",
+      "rules": [
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㅂㄴㅣㄷㅏㅁㅏㄴ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㅂㄴㅣㄷㅏ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅏㅅㅓ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
           ]
         }
       ]

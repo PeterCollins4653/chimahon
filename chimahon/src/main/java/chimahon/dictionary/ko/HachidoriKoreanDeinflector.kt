@@ -84,14 +84,17 @@ object HachidoriKoreanDeinflector : Deinflector {
         }
     }
 
-    override fun preProcess(text: String): List<String> = KoreanTextProcessors.allVariants(text)
+    override fun preProcess(text: String): List<String> {
+        val disassembled = disassembleFull(text)
+        return if (disassembled != text) listOf(text, disassembled) else listOf(text)
+    }
 
     override fun deinflect(
         text: String,
         languageCode: String,
     ): List<DeinflectionResult> {
         return deinflector.deinflect(text).map { result ->
-            DeinflectionResult(KoreanTextProcessors.assemble(result.text), result.conditionsOut)
+            DeinflectionResult(assembleFull(result.text), result.conditionsOut)
         }
     }
 
@@ -99,5 +102,115 @@ object HachidoriKoreanDeinflector : Deinflector {
         originalQuery: String,
         candidates: List<String>,
         terms: List<TermResult>,
-    ): List<LookupResult> = KoreanDeinflector.wrapResults(originalQuery, candidates, terms)
+    ): List<LookupResult> {
+        val assembledCandidates = candidates.map { assembleFull(it) }
+        val allLookups = (assembledCandidates + candidates).distinct()
+        val termsByText = terms.groupBy { it.expression }
+        return allLookups.flatMap { candidate ->
+            val termList = termsByText[candidate]
+            if (termList != null && termList.isNotEmpty()) {
+                termList.map { term ->
+                    LookupResult(
+                        matched = originalQuery,
+                        deinflected = candidate,
+                        process = emptyArray(),
+                        term = term,
+                        preprocessorSteps = 0,
+                    )
+                }
+            } else {
+                emptyList()
+            }
+        }
+    }
+
+    // Full Jamo disassembly/assembly matching Hachidori's `hangul.disassemble` / `hangul.assemble`:
+    // splits and rejoins compound vowels (ㅘ→ㅗㅏ, ㅝ→ㅜㅓ, ...) and compound finals (ㄶ→ㄴㅎ, ㄺ→ㄹㄱ, ...).
+    private const val S_BASE = 0xAC00
+    private const val CHO = "ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ"
+    private const val JUNG = "ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ"
+    private val JONG = arrayOf(
+        "", "ㄱ", "ㄲ", "ㄳ", "ㄴ", "ㄵ", "ㄶ", "ㄷ", "ㄹ", "ㄺ", "ㄻ", "ㄼ", "ㄽ", "ㄾ",
+        "ㄿ", "ㅀ", "ㅁ", "ㅂ", "ㅄ", "ㅅ", "ㅆ", "ㅇ", "ㅈ", "ㅊ", "ㅋ", "ㅌ", "ㅍ", "ㅎ",
+    )
+    private val JONG_INDEX = JONG.withIndex().associate { (idx, s) -> s to idx }
+
+    private val VOWEL_SPLIT = mapOf(
+        'ㅘ' to "ㅗㅏ", 'ㅙ' to "ㅗㅐ", 'ㅚ' to "ㅗㅣ",
+        'ㅝ' to "ㅜㅓ", 'ㅞ' to "ㅜㅔ", 'ㅟ' to "ㅜㅣ", 'ㅢ' to "ㅡㅣ",
+    )
+    private val VOWEL_JOIN = VOWEL_SPLIT.entries.associate { (k, v) -> v to k }
+
+    private val JONG_SPLIT = mapOf(
+        "ㄳ" to "ㄱㅅ", "ㄵ" to "ㄴㅈ", "ㄶ" to "ㄴㅎ",
+        "ㄺ" to "ㄹㄱ", "ㄻ" to "ㄹㅁ", "ㄼ" to "ㄹㅂ", "ㄽ" to "ㄹㅅ",
+        "ㄾ" to "ㄹㅌ", "ㄿ" to "ㄹㅍ", "ㅀ" to "ㄹㅎ", "ㅄ" to "ㅂㅅ",
+    )
+    private val JONG_JOIN = JONG_SPLIT.entries.associate { (k, v) -> v to k }
+
+    internal fun disassembleFull(text: String): String {
+        val sb = StringBuilder(text.length * 3)
+        for (ch in text) {
+            val code = ch.code - S_BASE
+            if (code in 0 until 11172) {
+                val ci = code / 588
+                val ji = (code % 588) / 28
+                val ti = code % 28
+                sb.append(CHO[ci])
+                val v = JUNG[ji]
+                sb.append(VOWEL_SPLIT[v] ?: v)
+                if (ti > 0) {
+                    val j = JONG[ti]
+                    sb.append(JONG_SPLIT[j] ?: j)
+                }
+            } else {
+                sb.append(ch)
+            }
+        }
+        return sb.toString()
+    }
+
+    internal fun assembleFull(text: String): String {
+        val sb = StringBuilder(text.length)
+        val n = text.length
+        var i = 0
+        while (i < n) {
+            val ci = CHO.indexOf(text[i])
+            if (ci >= 0 && i + 1 < n) {
+                var vLen = 1
+                var vChar = text[i + 1]
+                if (i + 2 < n) {
+                    val joinedV = VOWEL_JOIN["${text[i + 1]}${text[i + 2]}"]
+                    if (joinedV != null) {
+                        vChar = joinedV
+                        vLen = 2
+                    }
+                }
+                val ji = JUNG.indexOf(vChar)
+                if (ji >= 0) {
+                    var ti = 0
+                    var step = 1 + vLen
+                    val p = i + step
+                    val compoundJ = if (p + 1 < n) JONG_JOIN["${text[p]}${text[p + 1]}"] else null
+                    val nextAfterCompoundIsVowel = p + 2 < n && JUNG.indexOf(text[p + 2]) >= 0
+                    if (compoundJ != null && !nextAfterCompoundIsVowel) {
+                        ti = JONG_INDEX[compoundJ] ?: 0
+                        step += 2
+                    } else if (p < n) {
+                        val singleTi = JONG_INDEX[text[p].toString()] ?: 0
+                        val nextAfterSingleIsVowel = p + 1 < n && JUNG.indexOf(text[p + 1]) >= 0
+                        if (singleTi > 0 && !nextAfterSingleIsVowel) {
+                            ti = singleTi
+                            step += 1
+                        }
+                    }
+                    sb.append((S_BASE + ci * 588 + ji * 28 + ti).toChar())
+                    i += step
+                    continue
+                }
+            }
+            sb.append(text[i++])
+        }
+        return sb.toString()
+    }
 }
