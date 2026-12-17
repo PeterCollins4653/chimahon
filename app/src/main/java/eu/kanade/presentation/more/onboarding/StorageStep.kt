@@ -94,6 +94,8 @@ internal class StorageStep : OnboardingStep {
         }
 
         LaunchedEffect(/* KMK --> */storageDir/* KMK <-- */) {
+            locationValid = directoryAccessible(context, storageDir)
+            _isComplete = locationValid
             storagePref.changes()
                 .collectLatest {
                     // KMK -->

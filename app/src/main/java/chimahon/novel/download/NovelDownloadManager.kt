@@ -1,6 +1,8 @@
 package chimahon.novel.download
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import eu.kanade.tachiyomi.sourcenovel.NovelSource
 import eu.kanade.tachiyomi.sourcenovel.model.ChapterContent
 import eu.kanade.tachiyomi.sourcenovel.model.ContentItem
@@ -25,6 +27,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.download.service.DownloadPreferences
 import tachiyomi.domain.novel.model.Novel
 import tachiyomi.domain.novel.model.NovelChapter
 import tachiyomi.domain.novel.repository.NovelChapterRepository
@@ -187,6 +190,14 @@ class NovelDownloadManager(
         }
     }
 
+    private fun isWifiAllowed(): Boolean {
+        val onlyWifi = runCatching { Injekt.get<DownloadPreferences>().downloadOnlyOverWifi().get() }.getOrDefault(false)
+        if (!onlyWifi) return true
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return true
+        val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+        return caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
+    }
+
     fun downloadChapters(
         novel: Novel,
         chapters: List<SNChapter>,
@@ -195,6 +206,10 @@ class NovelDownloadManager(
         startNow: Boolean = false,
     ) {
         scope.launch {
+            if (!isWifiAllowed()) {
+                _errors.tryEmit(Error(novel.id, "Downloads are restricted to Wi-Fi"))
+                return@launch
+            }
             val dbChapters = try {
                 Injekt.get<NovelChapterRepository>().getChaptersByNovelId(novel.id)
             } catch (e: CancellationException) {

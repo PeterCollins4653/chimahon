@@ -24,8 +24,10 @@ import eu.kanade.tachiyomi.util.system.isRunning
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.withContext
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_CHARGING
 import tachiyomi.domain.library.service.LibraryPreferences.Companion.DEVICE_NETWORK_NOT_METERED
@@ -186,8 +188,9 @@ class NovelUpdateJob(private val context: Context, workerParams: WorkerParameter
 
         fun isRunning(context: Context): Boolean = context.workManager.isRunning(TAG)
 
-        suspend fun isPeriodicUpdateScheduled(context: Context): Boolean =
+        suspend fun isPeriodicUpdateScheduled(context: Context): Boolean = withContext(Dispatchers.IO) {
             context.workManager.getWorkInfosForUniqueWork(WORK_NAME_AUTO).get().any { !it.state.isFinished }
+        }
 
         fun setupTask(context: Context, prefInterval: Int? = null) {
             val preferences = Injekt.get<LibraryPreferences>()

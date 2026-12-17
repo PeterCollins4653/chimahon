@@ -630,9 +630,11 @@ object SettingsDataScreen : SearchableSettings {
                             DictionaryBackupManager.ImportResult.Failure(e.message ?: "Failed to open file")
                         }
                         when (result) {
-                            is DictionaryBackupManager.ImportResult.Success ->
+                            is DictionaryBackupManager.ImportResult.Success -> {
+                                Injekt.get<chimahon.DictionaryRepository>().invalidateSession()
                                 context.stringResource(MR.strings.pref_dictionary_import_success) +
                                     "\n\n" + summarizeReport(result.report)
+                            }
                             is DictionaryBackupManager.ImportResult.Failure ->
                                 context.stringResource(MR.strings.pref_dictionary_import_error) + "\n\n" + result.message
                         }

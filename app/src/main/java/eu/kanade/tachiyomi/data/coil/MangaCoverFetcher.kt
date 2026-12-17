@@ -112,7 +112,7 @@ class MangaCoverFetcher(
         // diskCacheKey is thumbnail_url
         if (url == null) error("No cover specified")
         return when (getResourceType(url)) {
-            Type.File -> fileLoader(File(url.substringAfter("file://")))
+            Type.File -> fileLoader(File(if (url.startsWith("file://")) url.toUri().path ?: url.substringAfter("file://") else url))
             Type.URI -> fileUriLoader(url)
             Type.URL -> httpLoader()
             null -> error("Invalid image")
@@ -129,7 +129,7 @@ class MangaCoverFetcher(
             try {
                 when (getResourceType(cover)) {
                     Type.File -> {
-                        val file = File(cover.substringAfter("file://"))
+                        val file = File(if (cover.startsWith("file://")) cover.toUri().path ?: cover.substringAfter("file://") else cover)
                         if (file.exists()) return fileLoader(file)
                     }
                     Type.URI -> {

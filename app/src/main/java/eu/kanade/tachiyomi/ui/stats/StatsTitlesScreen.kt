@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.stats
 
 import android.app.Application
+import android.net.Uri
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -247,12 +248,23 @@ class StatsTitlesScreenModel(
                 }.maxOrNull()
                 val novelKey = novel.localFolder ?: novel.id.toString()
 
+                val novelCoverData: Any? = novel.thumbnailUrl?.takeIf { it.isNotBlank() }?.let { thumb ->
+                    when {
+                        thumb.startsWith("http://", ignoreCase = true) ||
+                            thumb.startsWith("https://", ignoreCase = true) ||
+                            thumb.startsWith("content://", ignoreCase = true) -> thumb
+                        thumb.startsWith("file://", ignoreCase = true) ->
+                            File(Uri.parse(thumb).path ?: thumb.removePrefix("file://"))
+                        else -> File(thumb)
+                    }
+                }
+
                 titleItems.add(
                     StatsTitleItem(
                         id = novelKey,
                         title = novel.title,
                         author = novel.author,
-                        coverData = novel.thumbnailUrl?.let { File(it) },
+                        coverData = novelCoverData,
                         isNovel = true,
                         lastReadDate = lastRead,
                         readDurationMs = totalDurationMs,

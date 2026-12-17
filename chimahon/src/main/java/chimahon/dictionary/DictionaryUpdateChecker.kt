@@ -76,8 +76,9 @@ private fun checkSingleDictionary(dictDir: File): DictionaryUpdateInfo {
 
 private fun fetchRemoteIndex(indexUrl: String): RemoteIndex? {
     val request = Request.Builder().url(indexUrl).build()
-    val response = checkerClient.newCall(request).execute()
-    if (!response.isSuccessful) return null
-    val body = response.body?.string() ?: return null
-    return remoteJsonParser.decodeFromString<RemoteIndex>(body)
+    return checkerClient.newCall(request).execute().use { response ->
+        if (!response.isSuccessful) return@use null
+        val body = response.body?.string() ?: return@use null
+        remoteJsonParser.decodeFromString<RemoteIndex>(body)
+    }
 }

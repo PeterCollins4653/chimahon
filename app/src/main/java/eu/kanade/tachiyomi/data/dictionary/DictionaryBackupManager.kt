@@ -95,7 +95,9 @@ object DictionaryBackupManager {
         dictionariesDir: File,
     ): ImportResult {
         try {
-            input.use { it.copyTo(tempZip.outputStream()) }
+            input.use { src ->
+                tempZip.outputStream().use { out -> src.copyTo(out) }
+            }
             if (!tempZip.isFile || tempZip.length() == 0L) {
                 return ImportResult.Failure("Backup file is empty or could not be read")
             }

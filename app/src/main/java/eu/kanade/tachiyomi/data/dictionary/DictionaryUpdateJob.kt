@@ -19,6 +19,7 @@ import chimahon.dictionary.detectedTypes
 import chimahon.dictionary.findDictionaryFolder
 import chimahon.dictionary.readDictionaryIndex
 import eu.kanade.tachiyomi.data.notification.Notifications
+import eu.kanade.tachiyomi.network.NetworkHelper
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import eu.kanade.tachiyomi.util.system.setForegroundSafely
 import eu.kanade.tachiyomi.util.system.workManager
@@ -176,13 +177,14 @@ class DictionaryUpdateJob(context: Context, workerParams: WorkerParameters) :
 
     private fun downloadFile(url: String, output: File) {
         val request = Request.Builder().url(url).build()
-        val response = downloadClient.newCall(request).execute()
-        if (!response.isSuccessful) {
-            throw RuntimeException("Download failed: HTTP ${response.code}")
-        }
-        response.body?.byteStream()?.use { input ->
-            output.outputStream().use { outputStream ->
-                input.copyTo(outputStream)
+        downloadClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw RuntimeException("Download failed: HTTP ${response.code}")
+            }
+            response.body?.byteStream()?.use { input ->
+                output.outputStream().use { outputStream ->
+                    input.copyTo(outputStream)
+                }
             }
         }
     }
@@ -216,11 +218,13 @@ class DictionaryUpdateJob(context: Context, workerParams: WorkerParameters) :
         private const val UNIQUE_WORK_NAME = "DictionaryUpdate-auto"
         private const val MANUAL_WORK_NAME = "DictionaryUpdate-manual"
 
-        private val downloadClient = OkHttpClient.Builder()
-            .connectTimeout(30, TimeUnit.SECONDS)
-            .readTimeout(60, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .build()
+        private val downloadClient: OkHttpClient by lazy {
+            Injekt.get<NetworkHelper>().client.newBuilder()
+                .connectTimeout(30, TimeUnit.SECONDS)
+                .readTimeout(60, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
 
         fun checkNow(context: Context) {
             val request = OneTimeWorkRequestBuilder<DictionaryUpdateJob>()

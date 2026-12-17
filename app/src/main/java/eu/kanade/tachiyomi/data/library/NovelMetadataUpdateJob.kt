@@ -49,8 +49,15 @@ class NovelMetadataUpdateJob(private val context: Context, workerParams: WorkerP
             favorites.map { novel ->
                 async {
                     semaphore.withPermit {
-                        // Skip local novels — they have no remote source to fetch metadata from
-                        if (novel.isLocal) return@withPermit
+                        // Local novels: refresh extracted cover/metadata from their local folder
+                        if (novel.isLocal) {
+                            novel.localFolder?.takeIf { it.isNotBlank() }?.let { folder ->
+                                runCatching {
+                                    Injekt.get<chimahon.novel.interactor.RegisterLocalNovelHome>().register(folder)
+                                }
+                            }
+                            return@withPermit
+                        }
                         try {
                             val source = sourceManager.getNovelSource(novel.source) ?: return@withPermit
                             val networkNovel = source.getNovelDetails(novel.toSNNovel())
@@ -64,6 +71,7 @@ class NovelMetadataUpdateJob(private val context: Context, workerParams: WorkerP
                                     genre = networkNovel.genre,
                                     status = networkNovel.status.toLong(),
                                     thumbnailUrl = networkNovel.thumbnail_url,
+                                    coverLastModified = System.currentTimeMillis(),
                                 ),
                             )
                         } catch (e: Exception) {

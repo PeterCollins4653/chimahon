@@ -720,7 +720,11 @@ class ChimaReaderActivity : NovelReaderActivity() {
                     contentResolver.openInputStream(Uri.parse(cover))?.use { it.readBytes() }
                 }.getOrNull()?.let { return it }
             } else if (!UrlUtils.isOnlineUrl(cover)) {
-                val path = cover.removePrefix("file://")
+                val path = if (cover.startsWith("file://")) {
+                    Uri.parse(cover).path ?: cover.removePrefix("file://")
+                } else {
+                    cover
+                }
                 val f = File(path).let { if (it.isAbsolute) it else bookDir?.let { dir -> File(dir, path) } }
                 if (f != null && f.isFile) {
                     runCatching { f.readBytes() }.getOrNull()?.let { return it }

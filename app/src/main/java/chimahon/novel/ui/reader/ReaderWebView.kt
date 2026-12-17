@@ -19,8 +19,10 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import com.google.common.io.Files.append
@@ -58,6 +60,7 @@ fun ReaderWebView(
     onImageTapped: (imageUrl: String) -> Unit = {},
 ) {
     val pendingCommands = remember(bridge) { bridge.pendingCommands }
+    val currentIsPopupActive by rememberUpdatedState(isPopupActive)
 
     LaunchedEffect(bridge.chapterUrl) {
         val chapterUrl = bridge.chapterUrl ?: return@LaunchedEffect
@@ -106,8 +109,8 @@ fun ReaderWebView(
                 onProgressChanged = onProgressChanged,
                 onLoadFailed = onLoadFailed,
                 onTap = onTap,
-                onTapTop = { if (!isPopupActive) onTapTop() },
-                onTapBottom = { if (!isPopupActive) onTapBottom() },
+                onTapTop = { if (!currentIsPopupActive) onTapTop() },
+                onTapBottom = { if (!currentIsPopupActive) onTapBottom() },
                 swipeThreshold = swipeThreshold,
                 tapZonePx = tapZonePx,
                 isPopupActive = isPopupActive,
@@ -356,6 +359,11 @@ fun ReaderWebView(
                     else -> {}
                 }
             }
+        },
+        onRelease = { webView ->
+            webView.stopLoading()
+            webView.removeJavascriptInterface("ReaderAndroid")
+            webView.destroy()
         },
     )
 }

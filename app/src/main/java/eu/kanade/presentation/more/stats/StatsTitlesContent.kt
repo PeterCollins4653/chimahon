@@ -98,9 +98,15 @@ private fun StatsTitleListItem(
             when {
                 item.isNovel -> {
                     val file = item.coverData as? File
-                    if (file != null && file.exists()) {
+                    val url = (item.coverData as? String)?.takeIf { it.isNotBlank() }
+                    val coverModel: Any? = when {
+                        file != null && file.exists() -> file
+                        url != null -> url
+                        else -> null
+                    }
+                    if (coverModel != null) {
                         AsyncImage(
-                            model = file,
+                            model = coverModel,
                             contentDescription = item.title,
                             modifier = Modifier.fillMaxSize(),
                             contentScale = ContentScale.Crop,

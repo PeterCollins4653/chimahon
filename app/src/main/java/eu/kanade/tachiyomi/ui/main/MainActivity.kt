@@ -12,6 +12,7 @@ import android.os.Build
 import android.app.Activity
 import android.os.Bundle
 import android.os.Looper
+import android.provider.OpenableColumns
 import android.view.View
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -790,7 +791,7 @@ class MainActivity : BaseActivity() {
             }
             Intent.ACTION_VIEW -> {
                 // Handling opening of backup files
-                if (intent.data.toString().endsWith(".tachibk")) {
+                if (isBackupUri(intent.data)) {
                     navigator.popUntilRoot()
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
                 }
@@ -812,12 +813,26 @@ class MainActivity : BaseActivity() {
             else -> return false
         }
 
-        if (tabToOpen != null) {
+        if (tabToOpen != null && navigator.items.firstOrNull() == HomeScreen) {
             lifecycleScope.launch { HomeScreen.openTab(tabToOpen) }
         }
 
         ready = true
         return true
+    }
+
+    private fun isBackupUri(uri: Uri?): Boolean {
+        if (uri == null) return false
+        if (uri.toString().endsWith(".tachibk", ignoreCase = true)) return true
+        if (uri.scheme == "content") {
+            val displayName = runCatching {
+                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0) else null
+                }
+            }.getOrNull()
+            if (displayName?.endsWith(".tachibk", ignoreCase = true) == true) return true
+        }
+        return false
     }
 
     private fun Intent.isAddExtensionStoreIntent(): Boolean {
