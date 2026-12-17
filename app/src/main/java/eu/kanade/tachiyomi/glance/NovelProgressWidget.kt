@@ -42,9 +42,8 @@ class NovelProgressWidget : GlanceAppWidget() {
             return
         }
 
-        val lastNovel = BookStorage.loadAllBooks(context).maxByOrNull { it.lastAccess }
         // Latest history row carries the real chapter name + progress; the
-        // sidecar is only a legacy fallback.
+        // sidecar is only a legacy fallback (loaded lazily if DB history is empty).
         data class WidgetResume(
             val title: String?,
             val chapterLabel: String,
@@ -96,7 +95,7 @@ class NovelProgressWidget : GlanceAppWidget() {
             } else {
                 null
             }
-        }.getOrNull() ?: lastNovel?.let { book ->
+        }.getOrNull() ?: BookStorage.loadAllBooks(context).maxByOrNull { it.lastAccess }?.let { book ->
             val bookDir = BookStorage.getBookDirectory(context, book.folder ?: book.id)
             val bookmark = BookStorage.loadBookmark(bookDir)
             WidgetResume(

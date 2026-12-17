@@ -95,6 +95,8 @@ class NovelLibraryScreenModel(
             .launchIn(screenModelScope)
     }
 
+    private val attemptedCoverRegistrations = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     /** Row id for a local folder (reader identity threading); null when unregistered. */
     suspend fun getLocalNovelId(folder: String): Long? {
         return runCatching { novelRepository.getNovelByLocalFolder(folder)?.id }.getOrNull()
@@ -273,7 +275,7 @@ class NovelLibraryScreenModel(
                 val epubFolders = chimahon.novel.source.LocalNovelFiles.foldersWithEpub(app)
                 val coverless = snapshot.localRows
                     .filter { it.thumbnailUrl.isNullOrBlank() }
-                    .mapNotNull { it.localFolder?.takeIf { f -> f.isNotBlank() } }
+                    .mapNotNull { it.localFolder?.takeIf { f -> f.isNotBlank() && f !in attemptedCoverRegistrations } }
                     .toSet()
                 snapshot.books.filter {
                     // Readable = extracted content stages/can-stage, or a
@@ -281,7 +283,10 @@ class NovelLibraryScreenModel(
                     // extracts on demand). Empty dirs stay out.
                     (it.id !in snapshot.localNovelIds || it.id in coverless) &&
                         (it.id !in snapshot.booksWithoutContent || it.id in epubFolders)
-                }.forEach { runCatching { registrar.register(it.id) } }
+                }.forEach {
+                    if (it.id in coverless) attemptedCoverRegistrations.add(it.id)
+                    runCatching { registrar.register(it.id) }
+                }
             }
         }
     }

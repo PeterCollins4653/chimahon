@@ -21,9 +21,11 @@ import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
 import tachiyomi.domain.source.service.SourceManager
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
@@ -450,13 +452,16 @@ class StatsScreenModel(
             // Chapter calculations for novels (DB rows).
             var novelTotalChapters = 0
             var novelReadChapters = 0
+            var novelDownloadedChapters = 0
             if (currentStatsType == StatsType.All || currentStatsType == StatsType.Novels) {
                 val chapterRepo = Injekt.get<tachiyomi.domain.novel.repository.NovelChapterRepository>()
+                val novelDownloadManager = Injekt.get<chimahon.novel.download.NovelDownloadManager>()
                 profileFilteredNovels.forEach { novel ->
                     val chapters = runCatching { chapterRepo.getChaptersByNovelId(novel.id) }
                         .getOrNull().orEmpty()
                     novelTotalChapters += chapters.size
                     novelReadChapters += chapters.count { it.read }
+                    novelDownloadedChapters += novelDownloadManager.getDownloadedCount(novel.id, chapters)
                 }
             }
 
@@ -477,9 +482,10 @@ class StatsScreenModel(
                     StatsType.Anime -> animeSeenEpisodes
                 },
                 downloadCount = when (currentStatsType) {
-                    StatsType.All -> filteredLibraryManga.sumOf { downloadManager.getDownloadCount(it.manga) }
+                    StatsType.All -> filteredLibraryManga.sumOf { downloadManager.getDownloadCount(it.manga) } + novelDownloadedChapters
                     StatsType.Manga -> filteredLibraryManga.sumOf { downloadManager.getDownloadCount(it.manga) }
-                    StatsType.Novels, StatsType.Anime -> 0
+                    StatsType.Novels -> novelDownloadedChapters
+                    StatsType.Anime -> 0
                 },
             )
 
@@ -504,7 +510,7 @@ class StatsScreenModel(
                     profiles = if (titleId != null) emptyList() else profilesList,
                 )
             }
-        }.onEach { }.launchIn(screenModelScope)
+        }.flowOn(Dispatchers.IO).onEach { }.launchIn(screenModelScope)
     }
 
     private fun getDateRange(scale: StatsDateScale, offset: Int): Pair<LocalDate, LocalDate> {

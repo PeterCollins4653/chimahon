@@ -348,6 +348,10 @@ private enum class PopupSizeAxis(val label: String) {
 
 private val _dictionaryNames = MutableStateFlow<List<String>>(emptyList())
 private val dictionaryNames = _dictionaryNames.asStateFlow()
+private val _termDictionaryNames = MutableStateFlow<Set<String>>(emptySet())
+private val termDictionaryNames = _termDictionaryNames.asStateFlow()
+private val _dictionaryTypes = MutableStateFlow<Map<String, List<String>>>(emptyMap())
+private val dictionaryTypes = _dictionaryTypes.asStateFlow()
 
 private data class MarkerSection(
     val title: String,
@@ -477,13 +481,17 @@ private val markerDisplayLabels: Map<String, String> = Marker.ALL_WITH_TODO.asso
     }
 }
 
-private fun loadDictionaryList(context: Context) {
+private suspend fun loadDictionaryList(context: Context) {
     Log.d(TAG, "loadDictionaryList: called")
-    val dictionariesDir = File(context.getExternalFilesDir(null), "dictionaries")
-    val names = if (dictionariesDir.exists()) {
-        val typed = scanDictionaryNames(dictionariesDir)
-        if (typed.isNotEmpty()) {
-            typed
+    val (names, termSet, typesMap) = withContext(Dispatchers.IO) {
+        val dictionariesDir = File(context.getExternalFilesDir(null), "dictionaries")
+        if (!dictionariesDir.exists()) {
+            return@withContext Triple(emptyList(), emptySet(), emptyMap<String, List<String>>())
+        }
+        val folders = scanDictionaryFolders(dictionariesDir)
+        val typedNames = folders.map { it.name }.distinct()
+        val resolvedNames = if (typedNames.isNotEmpty()) {
+            typedNames
         } else {
             // Fallback for flat layout (pre-migration or probe failure) - minimal clean fix
             val typeSet = setOf("term", "frequency", "pitch", "kanji")
@@ -493,14 +501,21 @@ private fun loadDictionaryList(context: Context) {
                 .orEmpty()
                 .distinct()
         }
-    } else {
-        emptyList()
+        val resolvedTermSet = folders
+            .filter { folder -> folder.types.any { it == chimahon.dictionary.DictionaryType.TERM } }
+            .map { it.name }
+            .toSet()
+        val resolvedTypesMap = folders.associate { folder ->
+            folder.name to folder.types.map { it.dirName }
+        }
+        // One-time cleanup: clear stale migration artifacts from a previous version.
+        Injekt.get<DictionaryPreferences>().clearMigrationArtifacts()
+        Triple(resolvedNames, resolvedTermSet, resolvedTypesMap)
     }
     Log.d(TAG, "loadDictionaryList: found ${names.size} dictionaries: $names")
     _dictionaryNames.value = names
-
-    // One-time cleanup: clear stale migration artifacts from a previous version.
-    Injekt.get<DictionaryPreferences>().clearMigrationArtifacts()
+    _termDictionaryNames.value = termSet
+    _dictionaryTypes.value = typesMap
 }
 
 private val _isImporting = kotlinx.coroutines.flow.MutableStateFlow(false)
@@ -779,15 +794,10 @@ object SettingsDictionaryScreen : SearchableSettings {
     }
 
     private fun orderedTermDictionaries(
-        context: Context,
         dictionaries: List<String>,
         dictionaryOrder: List<String>,
+        termSet: Set<String>,
     ): List<String> {
-        val dir = File(context.getExternalFilesDir(null), "dictionaries")
-        val termSet = scanDictionaryFolders(dir)
-            .filter { folder -> folder.types.any { it == chimahon.dictionary.DictionaryType.TERM } }
-            .map { it.name }
-            .toSet()
         return orderedDictionaries(dictionaries, dictionaryOrder).filter { it in termSet }
     }
 
@@ -830,8 +840,9 @@ object SettingsDictionaryScreen : SearchableSettings {
         val activeProfile = remember(rawProfiles, rawActiveProfileId) {
             dictionaryPreferences.profileStore.getActiveProfile()
         }
-        val termDictionaries = remember(dictionaries, activeProfile.dictionaryOrder) {
-            orderedTermDictionaries(context, dictionaries, activeProfile.dictionaryOrder)
+        val termSet by termDictionaryNames.collectAsState()
+        val termDictionaries = remember(dictionaries, activeProfile.dictionaryOrder, termSet) {
+            orderedTermDictionaries(dictionaries, activeProfile.dictionaryOrder, termSet)
         }
 
         return Preference.PreferenceGroup(
@@ -1057,8 +1068,9 @@ object SettingsDictionaryScreen : SearchableSettings {
         val rawActiveProfileId by dictionaryPreferences.rawActiveProfileId().collectAsState()
         val profileStore = dictionaryPreferences.profileStore
         val activeProfile = remember(rawProfiles, rawActiveProfileId) { profileStore.getActiveProfile() }
-        val termDictionaries = remember(dictionaries, activeProfile.dictionaryOrder) {
-            orderedTermDictionaries(context, dictionaries, activeProfile.dictionaryOrder)
+        val termSet by termDictionaryNames.collectAsState()
+        val termDictionaries = remember(dictionaries, activeProfile.dictionaryOrder, termSet) {
+            orderedTermDictionaries(dictionaries, activeProfile.dictionaryOrder, termSet)
         }
         var categoryFilter by remember { mutableStateOf<DictionaryCategory?>(null) }
         var editingDict by remember { mutableStateOf<String?>(null) }
@@ -1912,12 +1924,9 @@ object SettingsDictionaryScreen : SearchableSettings {
 
         var dictToDelete by remember { mutableStateOf<String?>(null) }
 
+        val dictListScope = rememberCoroutineScope()
         val dictionaries by dictionaryNames.collectAsState()
-
-        val dictTypes = remember(dictionaries) {
-            val dir = File(context.getExternalFilesDir(null), "dictionaries")
-            scanDictionaryFolders(dir).associate { folder -> folder.name to folder.types.map { it.dirName } }
-        }
+        val dictTypes by dictionaryTypes.collectAsState()
 
         val orderedDicts = remember(dictionaries, currentOrder) {
             orderedDictionaries(dictionaries, currentOrder)
@@ -1993,7 +2002,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                     dictionaryCategories = newCategories,
                                 ),
                             )
-                            loadDictionaryList(context)
+                            dictListScope.launch { loadDictionaryList(context) }
                             dictToDelete = null
                         },
                     ) {
@@ -2033,7 +2042,7 @@ object SettingsDictionaryScreen : SearchableSettings {
                                     dictionaryPreferences.setDisplayName(dirName, null)
                                 }
                                 invalidateDictionaryTitle(dirName)
-                                loadDictionaryList(context)
+                                dictListScope.launch { loadDictionaryList(context) }
                                 dictToRename = null
                             }
                         },
@@ -2305,8 +2314,9 @@ object SettingsDictionaryScreen : SearchableSettings {
         val rawActiveProfileId by dictionaryPreferences.rawActiveProfileId().collectAsState()
         val profileStore = dictionaryPreferences.profileStore
         val activeProfile = remember(rawProfiles, rawActiveProfileId) { profileStore.getActiveProfile() }
-        val termDictionaries = remember(dictionaries, activeProfile.dictionaryOrder) {
-            orderedTermDictionaries(context, dictionaries, activeProfile.dictionaryOrder)
+        val termSet by termDictionaryNames.collectAsState()
+        val termDictionaries = remember(dictionaries, activeProfile.dictionaryOrder, termSet) {
+            orderedTermDictionaries(dictionaries, activeProfile.dictionaryOrder, termSet)
         }
 
         val updateProfile: (chimahon.anki.AnkiProfile.() -> chimahon.anki.AnkiProfile) -> Unit = { transform ->

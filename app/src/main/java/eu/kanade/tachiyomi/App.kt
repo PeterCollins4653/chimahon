@@ -240,10 +240,10 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // Public local-novels root (manga <base>/local/ mirror); readers resolve it.
         BookStorage.localBooksRoot = LocalNovelFiles.publicRoot(this)
         val dictionariesDir = File(getExternalFilesDir(null), "dictionaries")
-        chimahon.DictionaryRepository.migrateFlatDictionaries(dictionariesDir)
-        // One-time, off the main thread: record the kinds of entries each dictionary serves and drop
-        // the duplicate folder copies older builds made. It writes a marker and never runs again.
+        // One-time, off the main thread: migrate legacy flat dictionaries, record the kinds of
+        // entries each dictionary serves, and drop the duplicate folder copies older builds made.
         scope.launch(Dispatchers.IO) {
+            chimahon.DictionaryRepository.migrateFlatDictionaries(dictionariesDir)
             chimahon.DictionaryRepository.ensureDictionaryTypes(dictionariesDir)
         }
         // Chimahon <--

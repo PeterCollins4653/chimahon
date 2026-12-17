@@ -24,6 +24,10 @@ open class BannerProgressStatus {
         _isRunning.emit(false)
     }
 
+    fun stopNow() {
+        _isRunning.value = false
+    }
+
     val progress = MutableStateFlow(0f)
 
     suspend fun updateProgress(progress: Float) {
