@@ -203,16 +203,9 @@ internal fun resolveDictionaryDeinflections(
         hop: Int,
         visitedTargets: Set<String>,
     ) {
-        val currentRule = deinf.rules.joinToString(" ")
-        val combinedRule = listOfNotNull(
-            parentRuleLabel?.takeIf(String::isNotEmpty),
-            currentRule.takeIf(String::isNotEmpty),
-        ).joinToString(" \u00b7 ")
-        val processSteps = if (combinedRule.isNotEmpty()) {
-            raw.process + TransformGroup(name = combinedRule, description = "")
-        } else {
-            raw.process
-        }
+        // Keep lemma resolution active, but omit verbose dictionary form-of tag dumps
+        // (e.g. Wiktionary/Kaikki declension walls) from LookupResult.process.
+        val processSteps = raw.process
 
         val targets = queryLemma(deinf.formOf)
         for (targetTerm in targets) {
@@ -240,7 +233,7 @@ internal fun resolveDictionaryDeinflections(
                 }
                 for (nested in nestedDeinflections) {
                     if (normalizeTarget(nested.formOf) !in nextVisited) {
-                        followDeinflection(raw, nested, combinedRule, hop + 1, nextVisited)
+                        followDeinflection(raw, nested, null, hop + 1, nextVisited)
                     }
                 }
             }
