@@ -389,18 +389,23 @@ object HachidoriGermanDeinflector : Deinflector {
 
     override fun preProcess(text: String): List<String> = GermanTextPreprocessors.allVariants(text)
 
+    private data class SearchState(
+        val text: String,
+        val conditions: Set<String>,
+    )
+
     override fun deinflect(
         text: String,
         languageCode: String,
     ): List<DeinflectionResult> {
         val eng = engine
         val results = mutableListOf<DeinflectionResult>()
-        val seenStates = HashSet<Pair<String, Set<String>>>()
-        val queue = ArrayDeque<DeinflectionResult>()
+        val seenStates = HashSet<SearchState>()
+        val queue = ArrayDeque<SearchState>()
 
-        val initial = DeinflectionResult(text, emptySet())
-        results.add(initial)
-        seenStates.add(text to emptySet())
+        val initial = SearchState(text, emptySet())
+        results.add(DeinflectionResult(text, 0))
+        seenStates.add(initial)
         queue.add(initial)
 
         val scratchOut = mutableListOf<String>()
@@ -409,12 +414,11 @@ object HachidoriGermanDeinflector : Deinflector {
 
             // 1. Whole-word rules (O(1) lookup)
             eng.wholeWordIndex[current.text]?.forEach { rule ->
-                if (conditionMatches(current.conditionsOut, rule.conditionsIn, eng.conditionExpansion)) {
-                    val state = rule.deinflected to rule.conditionsOut
+                if (conditionMatches(current.conditions, rule.conditionsIn, eng.conditionExpansion)) {
+                    val state = SearchState(rule.deinflected, rule.conditionsOut)
                     if (seenStates.add(state)) {
-                        val next = DeinflectionResult(rule.deinflected, rule.conditionsOut)
-                        results.add(next)
-                        queue.add(next)
+                        results.add(DeinflectionResult(rule.deinflected, 0))
+                        queue.add(state)
                     }
                 }
             }
@@ -422,15 +426,14 @@ object HachidoriGermanDeinflector : Deinflector {
             // 2. Pattern rules (fast anchor check; only relevant for phrases with spaces)
             if (current.text.contains(' ')) {
                 for (rule in eng.patternRules) {
-                    if (!conditionMatches(current.conditionsOut, rule.conditionsIn, eng.conditionExpansion)) continue
+                    if (!conditionMatches(current.conditions, rule.conditionsIn, eng.conditionExpansion)) continue
                     scratchOut.clear()
                     rule.apply(current.text, scratchOut)
                     for (candidate in scratchOut) {
-                        val state = candidate to rule.conditionsOut
+                        val state = SearchState(candidate, rule.conditionsOut)
                         if (seenStates.add(state)) {
-                            val next = DeinflectionResult(candidate, rule.conditionsOut)
-                            results.add(next)
-                            queue.add(next)
+                            results.add(DeinflectionResult(candidate, 0))
+                            queue.add(state)
                         }
                     }
                 }
@@ -438,15 +441,14 @@ object HachidoriGermanDeinflector : Deinflector {
 
             // 3. Suffix / Prefix / Circumfix rules
             for (rule in eng.otherRules) {
-                if (!conditionMatches(current.conditionsOut, rule.conditionsIn, eng.conditionExpansion)) continue
+                if (!conditionMatches(current.conditions, rule.conditionsIn, eng.conditionExpansion)) continue
                 scratchOut.clear()
                 rule.apply(current.text, scratchOut)
                 for (candidate in scratchOut) {
-                    val state = candidate to rule.conditionsOut
+                    val state = SearchState(candidate, rule.conditionsOut)
                     if (seenStates.add(state)) {
-                        val next = DeinflectionResult(candidate, rule.conditionsOut)
-                        results.add(next)
-                        queue.add(next)
+                        results.add(DeinflectionResult(candidate, 0))
+                        queue.add(state)
                     }
                 }
             }

@@ -220,7 +220,7 @@ class DictionaryRepository(
                                 chimahon.LookupResult(
                                     matched = leadWord,
                                     deinflected = part,
-                                    process = arrayOf("compound"),
+                                    process = arrayOf(chimahon.TransformGroup("compound", "German compound noun")),
                                     term = termResult,
                                     preprocessorSteps = 0,
                                 )
