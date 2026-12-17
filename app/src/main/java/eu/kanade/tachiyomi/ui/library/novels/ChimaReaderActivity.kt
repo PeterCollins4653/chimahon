@@ -226,6 +226,11 @@ class ChimaReaderActivity : NovelReaderActivity() {
         return profile.id.takeIf { it.isNotEmpty() }
     }
 
+    override fun shouldScanWholeWordText(): Boolean {
+        val profile = cachedActiveProfile ?: getOrRefreshLookupPaths().first
+        return chimahon.ocr.shouldScanWholeWord(profile.scanResolution, profile.languageCode)
+    }
+
     override fun getSelectionRectsCallback(): ((String) -> Unit) = { json ->
         runOnUiThread {
             pendingLookupRects.clear()

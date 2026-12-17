@@ -173,6 +173,9 @@ open class NovelReaderActivity : ComponentActivity() {
     /** Subclasses can override to pass a profile ID for per-profile settings. */
     protected open fun getSettingsNamespace(): String? = null
 
+    /** Subclasses can override to enable whole-word tap snapping based on active profile. */
+    protected open fun shouldScanWholeWordText(): Boolean = false
+
     /** Override to receive selection rects from JS for native highlight overlay. */
     protected open fun getSelectionRectsCallback(): ((String) -> Unit)? = null
 
@@ -246,6 +249,7 @@ open class NovelReaderActivity : ComponentActivity() {
                     },
                     additionalSettings = { AdditionalAppearanceSettings() },
                     settingsNamespace = getSettingsNamespace(),
+                    scanWholeWord = { shouldScanWholeWordText() },
                     onSelectionRectsReceived = getSelectionRectsCallback(),
                     recognizeImage = { bitmap, language -> recognizeImage(bitmap, language) },
                     onImageOcrLookupRequested = { word, sentence, sentenceOffset, x, y, w, h, vertical, bitmap ->

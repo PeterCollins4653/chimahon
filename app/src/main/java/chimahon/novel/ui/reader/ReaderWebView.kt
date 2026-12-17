@@ -50,6 +50,7 @@ fun ReaderWebView(
     swipeThreshold: Int = 96,
     tapZonePx: Int = 100,
     isPopupActive: Boolean = false,
+    scanWholeWord: () -> Boolean = { false },
     onTextSelected: (word: String, sentence: String, x: Float, y: Float, w: Float, h: Float) -> Unit = { _, _, _, _, _, _ -> },
     onSentenceReady: (sentence: String) -> Unit = {},
     onDismissPopupRequested: () -> Unit = {},
@@ -114,6 +115,7 @@ fun ReaderWebView(
                 swipeThreshold = swipeThreshold,
                 tapZonePx = tapZonePx,
                 isPopupActive = isPopupActive,
+                scanWholeWordProvider = scanWholeWord,
                 onTextSelectedCallback = onTextSelected,
                 onSentenceReadyCallback = onSentenceReady,
                 onDismissPopupRequested = onDismissPopupRequested,
@@ -264,6 +266,7 @@ fun ReaderWebView(
             v.readerSettings = readerSettings
             v.focusMode = focusMode
             v.isPopupActive = isPopupActive
+            v.scanWholeWordProvider = scanWholeWord
             v.setSelectionRectsCallback(onSelectionRectsReceived)
             v.setBackgroundColor(readerSettings.backgroundColor)
 
@@ -385,6 +388,7 @@ private class ReaderAndroidWebView(
     private val swipeThreshold: Int = 96,
     private val tapZonePx: Int = 100,
     var isPopupActive: Boolean = false,
+    var scanWholeWordProvider: () -> Boolean = { false },
     private val onTextSelectedCallback: (word: String, sentence: String, x: Float, y: Float, w: Float, h: Float) -> Unit = { _, _, _, _, _, _ -> },
     private val onSentenceReadyCallback: (sentence: String) -> Unit = {},
     private val onDismissPopupRequested: () -> Unit = {},
@@ -1476,8 +1480,9 @@ private class ReaderAndroidWebView(
                     val viewScale = cssScale()
                     val cssX = event.x / viewScale
                     val cssY = event.y / viewScale
+                    val wholeWordArg = if (runCatching { scanWholeWordProvider() }.getOrDefault(false)) "true" else "false"
                     evaluateJavascript(
-                        "if (window.hoshiReader && window.hoshiReader.handleTap) { window.hoshiReader.handleTap($cssX, $cssY); }",
+                        "if (window.hoshiReader && window.hoshiReader.handleTap) { window.hoshiReader.handleTap($cssX, $cssY, $wholeWordArg); }",
                         null,
                     )
                 }

@@ -825,17 +825,56 @@ window.hoshiReader = {
         return false;
     },
 
-    handleTap: function(clientX, clientY) {
+    isWordScanChar: function(ch) {
+        if (!ch) return false;
+        if (/[\u3040-\u30FF\u3400-\u4DBF\u4E00-\u9FFF]/.test(ch)) return false;
+        return /[\p{L}\p{N}\p{M}]/u.test(ch);
+    },
+
+    snapToWordStart: function(container, hitNode, hitOffset) {
+        const content = hitNode.textContent || '';
+        if (hitOffset >= content.length || !this.isWordScanChar(content[hitOffset])) {
+            return { node: hitNode, offset: hitOffset };
+        }
+        const walker = this.createWalker(container);
+        walker.currentNode = hitNode;
+        let node = hitNode;
+        let offset = hitOffset;
+
+        while (node) {
+            const text = node.textContent || '';
+            while (offset > 0 && this.isWordScanChar(text[offset - 1])) {
+                offset--;
+            }
+            if (offset > 0) break;
+            const prev = walker.previousNode();
+            if (!prev) break;
+            const prevText = prev.textContent || '';
+            if (prevText.length === 0 || !this.isWordScanChar(prevText[prevText.length - 1])) {
+                break;
+            }
+            node = prev;
+            offset = prevText.length;
+        }
+        return { node, offset };
+    },
+
+    handleTap: function(clientX, clientY, scanWholeWord) {
         if (this.handleImageTap(clientX, clientY)) return true;
 
-        const hit = this.getCharacterAtPoint(clientX, clientY);
-        if (!hit) {
+        const rawHit = this.getCharacterAtPoint(clientX, clientY);
+        if (!rawHit) {
             this.clearSelection();
             if (window.ReaderAndroid && window.ReaderAndroid.onBackgroundTap) {
                 window.ReaderAndroid.onBackgroundTap(clientX, clientY);
             }
             return false;
         }
+
+        const container = this.findParagraph(rawHit.node) || document.body;
+        const hit = scanWholeWord
+            ? this.snapToWordStart(container, rawHit.node, rawHit.offset)
+            : rawHit;
 
         if (this.selectionStartNode === hit.node && this.selectionStartOffset === hit.offset) {
             this.clearSelection();
@@ -845,7 +884,6 @@ window.hoshiReader = {
             return false;
         }
 
-        const container = this.findParagraph(hit.node) || document.body;
         const walker = this.createWalker(container);
 
         let word = '';
