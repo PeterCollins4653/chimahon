@@ -107,6 +107,10 @@ class PreferenceRestorer(
                         }
                     }
                     is StringPreferenceValue -> {
+                        // Never overwrite device-specific SAF storage URIs from another device/install.
+                        if (key == "storage_dir" || key == Preference.appStateKey("storage_dir")) {
+                            return@forEach
+                        }
                         // Older backups stored this key publicly; restore either form into the private key.
                         if (key == JIMAKU_API_KEY || key == privateJimakuApiKey) {
                             preferenceStore.getString(privateJimakuApiKey).set(value.value)

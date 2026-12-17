@@ -858,6 +858,14 @@ object SettingsDictionaryScreen : SearchableSettings {
                     subtitle = dictionaryCategorySummary(activeProfile, termDictionaries),
                     onClick = { navigator.push(SettingsDictionaryCategoriesScreen) },
                 ),
+                Preference.PreferenceItem.ListPreference(
+                    preference = dictionaryPreferences.koreanParserMode(),
+                    entries = kotlinx.collections.immutable.persistentMapOf(
+                        chimahon.dictionary.ko.KoreanParserMode.Legacy to stringResource(MR.strings.pref_dict_korean_parser_legacy),
+                        chimahon.dictionary.ko.KoreanParserMode.Analyzer to stringResource(MR.strings.pref_dict_korean_parser_analyzer),
+                    ),
+                    title = stringResource(MR.strings.pref_dict_korean_parser),
+                ),
             ),
         )
     }

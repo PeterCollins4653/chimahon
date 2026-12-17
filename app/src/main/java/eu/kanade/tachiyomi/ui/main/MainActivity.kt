@@ -795,6 +795,12 @@ class MainActivity : BaseActivity() {
                     navigator.popUntilRoot()
                     navigator.push(RestoreBackupScreen(intent.data.toString()))
                 }
+                // Handling opening of local EPUB files
+                else if (isEpubIntent(intent)) {
+                    intent.data?.let { importAndOpenEpub(it) }
+                    ready = true
+                    return true
+                }
                 // Deep link to add extension store
                 else if (intent.isAddExtensionStoreIntent()) {
                     intent.data?.getQueryParameter("url")?.let { repoUrl ->
@@ -825,14 +831,60 @@ class MainActivity : BaseActivity() {
         if (uri == null) return false
         if (uri.toString().endsWith(".tachibk", ignoreCase = true)) return true
         if (uri.scheme == "content") {
-            val displayName = runCatching {
-                contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                    if (cursor.moveToFirst()) cursor.getString(0) else null
-                }
-            }.getOrNull()
+            val displayName = queryDisplayName(uri)
             if (displayName?.endsWith(".tachibk", ignoreCase = true) == true) return true
         }
         return false
+    }
+
+    private fun isEpubIntent(intent: Intent): Boolean {
+        val uri = intent.data ?: return false
+        val mimeType = intent.type ?: runCatching { contentResolver.getType(uri) }.getOrNull()
+        if (mimeType.equals("application/epub+zip", ignoreCase = true)) return true
+        if (uri.toString().substringBefore('?').endsWith(".epub", ignoreCase = true)) return true
+        if (uri.scheme == "content") {
+            val displayName = queryDisplayName(uri)
+            if (displayName?.endsWith(".epub", ignoreCase = true) == true) return true
+        }
+        return false
+    }
+
+    private fun queryDisplayName(uri: Uri): String? = runCatching {
+        contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) cursor.getString(0) else null
+        }
+    }.getOrNull()
+
+    private fun importAndOpenEpub(uri: Uri) {
+        lifecycleScope.launch(Dispatchers.IO) {
+            val appCtx = applicationContext
+            val result = runCatching {
+                chimahon.novel.data.BookImporter.importEpub(
+                    context = appCtx,
+                    uri = uri,
+                    targetRootUni = chimahon.novel.source.LocalNovelFiles.publicRootUni(appCtx),
+                )
+            }.getOrNull()
+            val metadata = result?.metadata
+            if (metadata == null) {
+                withUIContext {
+                    toast(result?.error ?: "Failed to import EPUB")
+                }
+                return@launch
+            }
+            val novelId = runCatching {
+                Injekt.get<chimahon.novel.interactor.RegisterLocalNovelHome>().register(metadata.id)
+            }.getOrNull()
+            val bookDir = chimahon.novel.data.BookStorage.getBookDirectory(appCtx, metadata.folder ?: metadata.id)
+            withUIContext {
+                val readerIntent = Intent(this@MainActivity, chimahon.novel.ui.reader.NovelReaderActivity.activityClass).apply {
+                    putExtra(chimahon.novel.ui.reader.NovelReaderActivity.EXTRA_BOOK_DIR, bookDir.absolutePath)
+                    novelId?.let { putExtra(chimahon.novel.ui.reader.NovelReaderActivity.EXTRA_NOVEL_ID, it) }
+                    addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                }
+                startActivity(readerIntent)
+            }
+        }
     }
 
     private fun Intent.isAddExtensionStoreIntent(): Boolean {

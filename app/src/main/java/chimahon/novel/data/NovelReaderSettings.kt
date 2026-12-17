@@ -133,7 +133,7 @@ class NovelReaderSettings(private val context: Context, private val namespace: S
     }
 
     val verticalWriting: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[keys.VERTICAL_WRITING] ?: true
+        prefs[keys.VERTICAL_WRITING] ?: false
     }
 
     /**

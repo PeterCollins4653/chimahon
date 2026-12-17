@@ -80,7 +80,7 @@ data class ReaderSettings(
     val theme: String = "system", // "light", "dark", "sepia", "system"
     val backgroundColor: Int = 0xFFFFFFFF.toInt(),
     val textColor: Int = 0xFF000000.toInt(),
-    val verticalWriting: Boolean = true,
+    val verticalWriting: Boolean = false,
     val justifyText: Boolean = false,
     val avoidPageBreak: Boolean = true,
     val hideFurigana: Boolean = false,
@@ -227,7 +227,7 @@ class ReaderViewModel(
     var customBackgroundColor by mutableIntStateOf(0xFFF2E2C9.toInt())
     var customTextColor by mutableIntStateOf(0xFF000000.toInt())
     var customThemes by mutableStateOf<List<CustomReaderTheme>>(emptyList())
-    var verticalWriting by mutableStateOf(true)
+    var verticalWriting by mutableStateOf(false)
     /**
      * Local imports skip the between-chapters transition: all content is on
      * disk so turns are instant and the overlay only adds friction. Source
