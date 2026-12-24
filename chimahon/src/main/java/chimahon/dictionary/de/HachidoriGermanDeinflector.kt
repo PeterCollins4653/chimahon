@@ -289,7 +289,9 @@ object HachidoriGermanDeinflector : Deinflector {
         fun compileCharClass(spec: String?, fullString: Boolean = false): Regex? {
             if (spec.isNullOrEmpty()) return null
             val expanded = expandClasses(spec, resolvedClasses)
-            val pattern = if (fullString) "^$expanded+$" else "^$expanded$"
+            // Use `*` for fullString so empty stems are permitted when stemMinLength == 0
+            // (e.g. bare irregular/umlaut comparatives & superlatives like älter→alt, besser→gut).
+            val pattern = if (fullString) "^$expanded*$" else "^$expanded$"
             return regexCache.getOrPut(pattern) { Regex(pattern) }
         }
 
