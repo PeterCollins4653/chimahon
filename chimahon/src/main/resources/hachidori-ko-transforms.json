@@ -38277,19 +38277,8 @@
             "v",
             "adj",
             "ida"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄷㅗㄷㅏ",
-          "deinflected": "",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "p",
-            "f",
-            "eusi",
-            "euob"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38308,19 +38297,8 @@
             "v",
             "adj",
             "ida"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅓㄴㅡㄹ",
-          "deinflected": "",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "p",
-            "f",
-            "eusi",
-            "euob"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38337,7 +38315,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38346,7 +38326,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38355,7 +38337,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38365,7 +38348,8 @@
           "conditionsOut": [
             "eusi",
             "euob"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38383,7 +38367,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38393,7 +38379,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38403,7 +38391,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38413,7 +38403,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38424,19 +38416,8 @@
             "v",
             "adj",
             "ida"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄴㅏㅇㅣㄷㅏ",
-          "deinflected": "",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "p",
-            "f",
-            "eusi",
-            "euob"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38447,19 +38428,8 @@
             "v",
             "adj",
             "ida"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅅㅗㅇㅣㄷㅏ",
-          "deinflected": "",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "p",
-            "f",
-            "eusi",
-            "euob"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38478,19 +38448,8 @@
             "v",
             "adj",
             "ida"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅜㄹㅕ",
-          "deinflected": "",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "p",
-            "f",
-            "eusi",
-            "euob"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38507,7 +38466,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38516,7 +38476,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38525,7 +38487,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38534,7 +38497,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         }
       ]
     },
@@ -38551,7 +38516,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38569,7 +38535,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38579,7 +38547,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -38597,7 +38567,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38607,7 +38579,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38617,7 +38591,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38627,7 +38603,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -38645,7 +38623,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38655,7 +38635,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -38673,7 +38655,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38683,7 +38667,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38693,7 +38679,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38703,7 +38691,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -38721,7 +38711,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38731,7 +38723,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38740,47 +38734,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
-        }
-      ]
-    },
-    {
-      "id": "patch-eudoe",
-      "name": "-(으)되",
-      "description": "Formal contrastive connective (-(으)되): although, but, while.",
-      "source": "own",
-      "rules": [
-        {
-          "type": "suffix",
-          "inflected": "ㄷㅗㅣ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅡㄷㅗㅣ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅡㄷㅗㅣ",
-          "deinflected": "",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "p",
-            "f",
-            "eusi",
-            "euob"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         }
       ]
     },
@@ -38798,7 +38754,8 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38808,7 +38765,8 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38818,7 +38776,8 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38829,7 +38788,8 @@
             "p",
             "f",
             "eusi"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38840,7 +38800,8 @@
             "p",
             "f",
             "eusi"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -38851,7 +38812,8 @@
             "p",
             "f",
             "eusi"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38868,7 +38830,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38877,7 +38841,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38886,7 +38852,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38895,7 +38863,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38904,7 +38874,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -38913,7 +38885,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         }
       ]
     },
@@ -38930,7 +38904,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -38939,7 +38915,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         }
       ]
     },
@@ -38956,7 +38934,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38974,7 +38953,8 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -38991,7 +38971,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39000,7 +38982,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -39012,63 +38996,17 @@
       "rules": [
         {
           "type": "suffix",
-          "inflected": "ㅈㅣㅁㅗㅅㅎㅐㅆㅇㅓ",
+          "inflected": "ㅈㅣㅁㅗㅅㅎㅏㄷㅏ",
           "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
+          "conditionsIn": [
+            "v",
+            "adj"
+          ],
           "conditionsOut": [
             "v",
             "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅗㅅㅎㅐㅆㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅗㅅㅎㅐㅆㄷㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅗㅅㅎㅐ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅗㅅㅎㅐㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅗㅅㅎㅏㄴㄷㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -39080,73 +39018,17 @@
       "rules": [
         {
           "type": "suffix",
-          "inflected": "ㅈㅣㅇㅏㄴㅎㅇㅏㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅇㅏㄴㅎㅇㅏㅆㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅇㅏㄴㅎㅇㅏㅆㄷㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅇㅏㄴㅎㅇㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅇㅏㄴㅎㅇㅏㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅇㅏㄴㅎㄴㅡㄴㄷㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
-          ]
-        },
-        {
-          "type": "suffix",
           "inflected": "ㅈㅣㅇㅏㄴㅎㄷㅏ",
           "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
+          "conditionsIn": [
+            "v",
+            "adj"
+          ],
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -39158,12 +39040,25 @@
       "rules": [
         {
           "type": "suffix",
+          "inflected": "ㅈㅣㅁㅏㄹㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
           "inflected": "ㅈㅣㅁㅏ",
           "deinflected": "ㄷㅏ",
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -39172,34 +39067,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅏㅅㅔㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅏㄹㅇㅏㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅈㅣㅁㅏㄹㄱㅗ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -39211,48 +39080,16 @@
       "rules": [
         {
           "type": "suffix",
-          "inflected": "ㄱㅗㅅㅣㅍㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅗㅅㅣㅍㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅗㅅㅣㅍㅇㅓㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅗㅅㅣㅍㅇㅓㅆㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
           "inflected": "ㄱㅗㅅㅣㅍㄷㅏ",
           "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
+          "conditionsIn": [
+            "adj",
+            "v"
+          ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -39264,48 +39101,16 @@
       "rules": [
         {
           "type": "suffix",
-          "inflected": "ㄱㅗㅇㅣㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅗㅇㅣㅆㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅗㅇㅣㅆㅇㅓㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㄱㅗㅇㅣㅆㅇㅓㅆㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
           "inflected": "ㄱㅗㅇㅣㅆㄷㅏ",
           "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
+          "conditionsIn": [
+            "v",
+            "adj"
+          ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2
         }
       ]
     },
@@ -39323,7 +39128,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39333,7 +39140,33 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㄱㅓㅇㅑ",
+          "deinflected": "ㄹㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㄱㅓㅇㅖㅇㅛ",
+          "deinflected": "ㄹㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39343,7 +39176,9 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         },
         {
           "type": "suffix",
@@ -39353,61 +39188,18 @@
           "conditionsOut": [
             "v",
             "adj"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
     {
       "id": "patch-unspaced-aeo-boda",
       "name": "-아/어 보다",
-      "description": "Unspaced experiential auxiliary (-아/어 보다 / -아/어 봤자): try doing / even if one tries ...",
+      "description": "Unspaced experiential auxiliary (-아/어 보다): try doing ...",
       "source": "own",
       "rules": [
-        {
-          "type": "suffix",
-          "inflected": "ㅂㅗㅏㅇㅑ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅏㅂㅗㅏㅇㅑ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅓㅂㅗㅏㅇㅑ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅏㅂㅗㅏㅆㅈㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅓㅂㅗㅏㅆㅈㅏ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
         {
           "type": "suffix",
           "inflected": "ㅇㅏㅂㅗㄷㅏ",
@@ -39417,7 +39209,9 @@
           ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemNotEndsWith": "[ㅏㅓㅕㅡ]"
         },
         {
           "type": "suffix",
@@ -39428,7 +39222,9 @@
           ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemNotEndsWith": "[ㅏㅓㅕㅡ]"
         },
         {
           "type": "suffix",
@@ -39440,6 +39236,32 @@
           "conditionsOut": [
             "v"
           ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅂㅗㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㅏㅓㅐㅔ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅓㅂㅗㄷㅏ",
+          "deinflected": "ㅡㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 1,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -39451,96 +39273,6 @@
       "rules": [
         {
           "type": "suffix",
-          "inflected": "ㅂㅓㄹㅕㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅂㅓㄹㅕㅆㅇㅓㅇㅛ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅂㅓㄹㅕㅆㄴㅔ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅏㅂㅓㄹㅕㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅓㅂㅓㄹㅕㅆㅇㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅏㅂㅓㄹㅕㅆㄴㅔ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅓㅂㅓㄹㅕㅆㄴㅔ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅎㅐㅂㅓㄹㅕㅆㅇㅓ",
-          "deinflected": "ㅎㅏㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅎㅐㅂㅓㄹㅕㅆㅇㅓㅇㅛ",
-          "deinflected": "ㅎㅏㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅎㅐㅂㅓㄹㅕㅆㄴㅔ",
-          "deinflected": "ㅎㅏㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
           "inflected": "ㅇㅏㅂㅓㄹㅣㄷㅏ",
           "deinflected": "ㄷㅏ",
           "conditionsIn": [
@@ -39548,7 +39280,9 @@
           ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemNotEndsWith": "[ㅏㅓㅕㅡ]"
         },
         {
           "type": "suffix",
@@ -39559,7 +39293,9 @@
           ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemNotEndsWith": "[ㅏㅓㅕㅡ]"
         },
         {
           "type": "suffix",
@@ -39571,6 +39307,32 @@
           "conditionsOut": [
             "v"
           ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅂㅓㄹㅣㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㅏㅓㅐㅔ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅓㅂㅓㄹㅣㄷㅏ",
+          "deinflected": "ㅡㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 1,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
@@ -39582,46 +39344,73 @@
       "rules": [
         {
           "type": "suffix",
-          "inflected": "ㅓㄴㅗㅎㅇㅏㅆㅇㅓㅇㅛ",
-          "deinflected": "ㅡㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅓㄴㅗㅎㅇㅏㅆㅇㅓ",
-          "deinflected": "ㅡㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅏㄴㅗㅎㅇㅏㅆㅇㅓㅇㅛ",
+          "inflected": "ㅇㅏㄴㅗㅎㄷㅏ",
           "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2,
+          "stemNotEndsWith": "[ㅏㅓㅕㅡ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅓㄴㅗㅎㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2,
+          "stemNotEndsWith": "[ㅏㅓㅕㅡ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅎㅐㄴㅗㅎㄷㅏ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
           "conditionsOut": [
             "v"
           ]
         },
         {
           "type": "suffix",
-          "inflected": "ㅇㅓㄴㅗㅎㅇㅏㅆㅇㅓㅇㅛ",
+          "inflected": "ㄴㅗㅎㄷㅏ",
           "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
+          "conditionsIn": [
+            "v"
+          ],
           "conditionsOut": [
             "v"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㅏㅓㅐㅔ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅓㄴㅗㅎㄷㅏ",
+          "deinflected": "ㅡㄷㅏ",
+          "conditionsIn": [
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 1,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
         }
       ]
     },
     {
       "id": "patch-noun-copula",
       "name": "-이다 (copula)",
-      "description": "Noun + copula (-이다 / -야 / -이야 / -예요 / -에요 / -이에요 / -이예요 / -라도 / -이라고 / -입니다): is / be ...",
+      "description": "Noun + copula (-이다 / -야 / -이야 / -예요 / -에요 / -이에요 / -이예요 / -라도 / -이라도 / -라고 / -이라고 / -입니다): is / be ...",
       "source": "own",
       "rules": [
         {
@@ -39631,7 +39420,8 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2
         },
         {
           "type": "suffix",
@@ -39640,7 +39430,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39649,7 +39441,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
         },
         {
           "type": "suffix",
@@ -39658,7 +39452,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39667,7 +39463,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39676,7 +39474,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
         },
         {
           "type": "suffix",
@@ -39685,7 +39485,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
         },
         {
           "type": "suffix",
@@ -39694,7 +39496,31 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅣㄹㅏㄷㅗ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅏㄱㅗ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
         },
         {
           "type": "suffix",
@@ -39703,7 +39529,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
         },
         {
           "type": "suffix",
@@ -39712,7 +39540,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
         },
         {
           "type": "suffix",
@@ -39721,7 +39551,9 @@
           "conditionsIn": [],
           "conditionsOut": [
             "n"
-          ]
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{consonant}"
         }
       ]
     },
@@ -39771,8 +39603,8 @@
     },
     {
       "id": "patch-copula-formal",
-      "name": "입니다만 / -아서",
-      "description": "Formal copula with contrastive particle (입니다만 → 이다) and regular ㅏ-stem -아서 connective (나아서 → 나다).",
+      "name": "입니다만",
+      "description": "Formal copula with contrastive particle (입니다만 / 입니다 → 이다).",
       "source": "own",
       "rules": [
         {
@@ -39781,7 +39613,8 @@
           "deinflected": "ㅇㅣㄷㅏ",
           "conditionsIn": [],
           "conditionsOut": [
-            "v"
+            "ida",
+            "particle"
           ]
         },
         {
@@ -39790,17 +39623,8 @@
           "deinflected": "ㅇㅣㄷㅏ",
           "conditionsIn": [],
           "conditionsOut": [
-            "v"
-          ]
-        },
-        {
-          "type": "suffix",
-          "inflected": "ㅇㅏㅅㅓ",
-          "deinflected": "ㄷㅏ",
-          "conditionsIn": [],
-          "conditionsOut": [
-            "v",
-            "adj"
+            "ida",
+            "particle"
           ]
         }
       ]
