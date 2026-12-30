@@ -1,0 +1,74 @@
+name: Build Upstream PR Test APK
+
+on:
+  push:
+    branches:
+      - test/upstream-pr-apk
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Test, Lint & Build Signed arm64-v8a APK
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Checkout submodules
+        run: |
+          git config --global url."https://github.com/".insteadOf "git@github.com:"
+          git submodule update --init --recursive
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run Spotless / ktlint check on chimahon
+        run: ./gradlew :chimahon:spotlessCheck
+
+      - name: Run KoreanDeinflectorTest
+        run: ./gradlew :chimahon:testDebugUnitTest --tests "chimahon.dictionary.ko.KoreanDeinflectorTest"
+
+      - name: Build release APK
+        run: ./gradlew assembleRelease
+
+      - name: Sign release APK
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: app/build/outputs/apk/release
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: ${{ secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        env:
+          BUILD_TOOLS_VERSION: '35.0.1'
+
+      - name: Prepare arm64-v8a APK
+        run: |
+          if [ -f app/build/outputs/apk/release/app-arm64-v8a-release-unsigned-signed.apk ]; then
+            cp app/build/outputs/apk/release/app-arm64-v8a-release-unsigned-signed.apk Chimahon-UpstreamPR-Test-arm64-v8a.apk
+          else
+            cp app/build/outputs/apk/release/app-universal-release-unsigned-signed.apk Chimahon-UpstreamPR-Test-arm64-v8a.apk
+          fi
+
+      - name: Upload signed test APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chimahon-UpstreamPR-Test-arm64-v8a-${{ github.sha }}
+          path: Chimahon-UpstreamPR-Test-arm64-v8a.apk
+          retention-days: 30
