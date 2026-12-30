@@ -230,6 +230,35 @@ class HachidoriKoreanDeinflectorTest {
             "가려니와" to listOf("가다"),
             "가렷다" to listOf("가다"),
             "갑디다" to listOf("가다"),
+
+            // Modern Korean grammar additions (from korean_grammar audit)
+            "간대도" to listOf("가다"),
+            "먹는다거나" to listOf("먹다"),
+            "간다든지" to listOf("가다"),
+            "갔다던데" to listOf("가다"),
+            "먹는답시고" to listOf("먹다"),
+            "가려거든" to listOf("가다"),
+            "먹으려는데" to listOf("먹다"),
+            "가렴" to listOf("가다"),
+            "먹는데도" to listOf("먹다"),
+            "가면서도" to listOf("가다"),
+            "먹고서야" to listOf("먹다"),
+            "먹기는요" to listOf("먹다"),
+            "먹습니다만" to listOf("먹다"),
+            "먹는지라" to listOf("먹다"),
+            "학생인지라" to listOf("학생"),
+            "먹어서인지" to listOf("먹다"),
+            "좋구만요" to listOf("좋다"),
+            "친구라는" to listOf("친구"),
+            "사랑이란" to listOf("사랑"),
+            "친구랄까" to listOf("친구"),
+            "학생이랍니다" to listOf("학생"),
+            "아냐" to listOf("아니다"),
+            "누굴" to listOf("누구"),
+            "사랑스런" to listOf("사랑"),
+            "알게해줘" to listOf("알다"),
+            "보고파" to listOf("보다"),
+            "좋긴해" to listOf("좋다"),
         )
 
         val failures = mutableListOf<String>()
@@ -272,6 +301,7 @@ class HachidoriKoreanDeinflectorTest {
             "가구" to "가다",
             "안되" to "안다",
             "오락" to "오다",
+            "파란" to "파다",
         )
 
         val failures = mutableListOf<String>()
