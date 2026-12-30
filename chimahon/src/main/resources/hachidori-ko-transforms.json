@@ -39505,8 +39505,8 @@
     },
     {
       "id": "patch-unspaced-eul-geoya",
-      "name": "-(으)ㄹ 거야/꺼야/께",
-      "description": "Unspaced future/intention endings (including colloquial tense spellings) chained through upstream -(으)ㄹ across all regular, irregular, and honorific stems.",
+      "name": "-(으)ㄹ/-(으)ㄴ/는 거야/꺼야/께",
+      "description": "Unspaced adnominal 거야/꺼야/께 endings (including colloquial tense spellings and present/past -(으)ㄴ/는 거야) chained through upstream -(으)ㄹ / -(으)ㄴ / -는.",
       "source": "own",
       "rules": [
         {
@@ -39516,7 +39516,7 @@
           "conditionsIn": [],
           "conditionsOut": [],
           "stemMinLength": 2,
-          "stemEndsWith": "[ㄹ]"
+          "stemEndsWith": "[ㄹㄴ]"
         },
         {
           "type": "suffix",
@@ -39525,7 +39525,7 @@
           "conditionsIn": [],
           "conditionsOut": [],
           "stemMinLength": 2,
-          "stemEndsWith": "[ㄹ]"
+          "stemEndsWith": "[ㄹㄴ]"
         },
         {
           "type": "suffix",
@@ -39534,7 +39534,7 @@
           "conditionsIn": [],
           "conditionsOut": [],
           "stemMinLength": 2,
-          "stemEndsWith": "[ㄹ]"
+          "stemEndsWith": "[ㄹㄴ]"
         },
         {
           "type": "suffix",
@@ -39543,7 +39543,7 @@
           "conditionsIn": [],
           "conditionsOut": [],
           "stemMinLength": 2,
-          "stemEndsWith": "[ㄹ]"
+          "stemEndsWith": "[ㄹㄴ]"
         },
         {
           "type": "suffix",
@@ -39552,7 +39552,7 @@
           "conditionsIn": [],
           "conditionsOut": [],
           "stemMinLength": 2,
-          "stemEndsWith": "[ㄹ]"
+          "stemEndsWith": "[ㄹㄴ]"
         },
         {
           "type": "suffix",
@@ -39561,7 +39561,7 @@
           "conditionsIn": [],
           "conditionsOut": [],
           "stemMinLength": 2,
-          "stemEndsWith": "[ㄹ]"
+          "stemEndsWith": "[ㄹㄴ]"
         },
         {
           "type": "suffix",
@@ -40240,6 +40240,560 @@
             "ida",
             "particle"
           ]
+        }
+      ]
+    },
+    {
+      "id": "patch-doe-consonant",
+      "name": "-되 (consonant stems)",
+      "description": "Concessive/contrastive -되 after consonant stems (먹되, 듣되, 낫되, 있되), excluding ㄴ-final stems to preserve 안되 ⊄ 안다.",
+      "source": "own",
+      "rules": [
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅗㅣ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3133\\u3135-\\u314E]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅗㅣ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "p",
+            "f",
+            "eusi"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3133\\u3135-\\u314E]"
+        }
+      ]
+    },
+    {
+      "id": "patch-ha-contractions",
+      "name": "하 축약 (-지/-치/-케/-건대)",
+      "description": "Standard 하-contraction (맞춤법 §40): 생각지/생각지도/생각건대 → 생각하다, 간편치/흔치 → 간편하다/흔하다, 간편케 → 간편하다.",
+      "source": "own",
+      "rules": [
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅣ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 4,
+          "stemEndsWith": "[ㄱㅂㅅ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅣㄷㅗ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 4,
+          "stemEndsWith": "[ㄱㅂㅅ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄱㅓㄴㄷㅐ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 4,
+          "stemEndsWith": "[ㄱㅂㅅ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅊㅣ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 4,
+          "stemEndsWith": "[ㄴㄹㅁㅇㅏ-ㅣ]"
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅎㅡㄴㅊㅣ",
+          "deinflected": "ㅎㅡㄴㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅍㅕㄴㅊㅣ",
+          "deinflected": "ㅍㅕㄴㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ]
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅋㅔ",
+          "deinflected": "ㅎㅏㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 4
+        }
+      ]
+    },
+    {
+      "id": "patch-spoken-extra",
+      "name": "구어/인용 보강 (-느냬/-잖니/-데/-어선/-구/-읍니다)",
+      "description": "High-frequency spoken & quotative variants: -(느/으)냬, -잖니, -데, -어선/-아선, -려구, -더라구(요), -다구(요), -구 싶다, archaic -읍니다, honorific -쇼.",
+      "source": "own",
+      "rules": [
+        {
+          "type": "suffix",
+          "inflected": "ㄴㅡㄴㅒ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅡㄴㅒ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅏㄴㅎㄴㅣ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅏㄴㅎㄴㅣ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "p",
+            "f",
+            "eusi"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅔ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅔ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "p",
+            "f",
+            "eusi"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅓㄴ",
+          "deinflected": "ㅅㅓ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 3
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㄱㅜ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅓㄹㅏㄱㅜ",
+          "deinflected": "ㄷㅓㄹㅏㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅓㄹㅏㄱㅜㅇㅛ",
+          "deinflected": "ㄷㅓㄹㅏㄱㅗㅇㅛ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅏㄱㅜ",
+          "deinflected": "ㄷㅏㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅏㄱㅜㅇㅛ",
+          "deinflected": "ㄷㅏㄱㅗㅇㅛ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄱㅜㅅㅣㅍㄷㅏ",
+          "deinflected": "ㄱㅗㅅㅣㅍㄷㅏ",
+          "conditionsIn": [
+            "adj",
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅡㅂㄴㅣㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅇㅡㅂㄴㅣㄷㅏ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "p",
+            "f"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅛ",
+          "deinflected": "ㅅㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅛ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        }
+      ]
+    },
+    {
+      "id": "patch-written-connectives",
+      "name": "문어/연결어미 보강",
+      "description": "High-value standard written and web-novel endings chained through upstream adnominals or stem-guarded directly (excluding collision-prone -건/-건만/-락/-오/-디).",
+      "source": "own",
+      "rules": [
+        {
+          "type": "suffix",
+          "inflected": "ㄱㅓㄴㅁㅏㄴㅡㄴ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄱㅓㄴㅁㅏㄴㅡㄴ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "p",
+            "f",
+            "eusi"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅓㄴㅂㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "adj"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅓㄴㅂㅏ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "p",
+            "f",
+            "eusi"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄷㅡㄹ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄴ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅁㅏㄴㅋㅡㅁ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 3,
+          "stemEndsWith": "[ㅣ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅁㅏㄴㅊㅣ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 3,
+          "stemEndsWith": "[ㅣ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅃㅜㄴㄷㅓㄹㅓ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄹ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅔㄹㅏ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄹ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅂㅏㄲㅇㅔ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄹ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅡㄱ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄴ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅈㅡㄱㅅㅡㄴ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄴ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄴㅏㅁㅏ",
+          "deinflected": "ㄴㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㄴㅁㅏㄴ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㄴㅁㅏㄴㅡㄴ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㄴㅣㅇㅗㅏ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㄴㄷㅏ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㅇㅑ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅕㅅㄷㅏ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅣㅁㅏㄴㅊㅣ",
+          "deinflected": "ㄹㅕㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄹㅏㄴㅡㄴㅣ",
+          "deinflected": "ㄹㅏㄱㅗ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅂㄷㅣㄷㅏ",
+          "deinflected": "ㅂㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅡㅂㄷㅣㄷㅏ",
+          "deinflected": "ㅅㅡㅂㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅂㄷㅣㄲㅏ",
+          "deinflected": "ㅂㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "{vowel}"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅡㅂㄷㅣㄲㅏ",
+          "deinflected": "ㅅㅡㅂㄴㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[\\u3131-\\u3138\\u313A-\\u314E]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㅅㅔ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄹ]"
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄲㅗ",
+          "deinflected": "",
+          "conditionsIn": [],
+          "conditionsOut": [],
+          "stemMinLength": 2,
+          "stemEndsWith": "[ㄹ]"
         }
       ]
     }

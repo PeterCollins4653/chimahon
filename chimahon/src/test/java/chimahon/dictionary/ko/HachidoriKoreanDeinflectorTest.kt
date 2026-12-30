@@ -200,6 +200,36 @@ class HachidoriKoreanDeinflectorTest {
             "안되요" to listOf("안되다"),
             "순" to listOf("수"),
             "땐" to listOf("때"),
+
+            // PR #210 gap fixes: consonant -되, 하-contractions (§40), spoken/quotative extras, written connectives
+            "먹되" to listOf("먹다"),
+            "듣되" to listOf("듣다"),
+            "생각지" to listOf("생각하다"),
+            "생각지도" to listOf("생각하다"),
+            "생각건대" to listOf("생각하다"),
+            "간편치" to listOf("간편하다"),
+            "흔치" to listOf("흔하다"),
+            "간편케" to listOf("간편하다"),
+            "먹느냬" to listOf("먹다"),
+            "좁으냬" to listOf("좁다"),
+            "먹었잖니" to listOf("먹다"),
+            "먹데" to listOf("먹다"),
+            "먹어선" to listOf("먹다"),
+            "하는거야" to listOf("하다"),
+            "가려구" to listOf("가다"),
+            "맛있더라구요" to listOf("맛있다"),
+            "먹었다구" to listOf("먹다"),
+            "있읍니다" to listOf("있다"),
+            "주쇼" to listOf("주다"),
+            "먹건마는" to listOf("먹다"),
+            "간들" to listOf("가다"),
+            "가나마" to listOf("가다"),
+            "가니만큼" to listOf("가다"),
+            "갈뿐더러" to listOf("가다"),
+            "가련만" to listOf("가다"),
+            "가려니와" to listOf("가다"),
+            "가렷다" to listOf("가다"),
+            "갑디다" to listOf("가다"),
         )
 
         val failures = mutableListOf<String>()
@@ -237,6 +267,11 @@ class HachidoriKoreanDeinflectorTest {
             "어서" to "다",
             "에요" to "다",
             "말야" to "말다",
+            // Guarded false-positive traps from PR #210 triage
+            "정치" to "정하다",
+            "가구" to "가다",
+            "안되" to "안다",
+            "오락" to "오다",
         )
 
         val failures = mutableListOf<String>()
