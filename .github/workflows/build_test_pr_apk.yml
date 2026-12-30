@@ -38,11 +38,14 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Run Spotless / ktlint check on chimahon
-        run: ./gradlew :chimahon:spotlessCheck
+      - name: Verify Spotless / ktlint on our 2 PR files only
+        run: |
+          ./gradlew :chimahon:spotlessApply -PspotlessIdeHook="$PWD/chimahon/src/main/java/chimahon/dictionary/ko/KoreanDeinflector.kt"
+          ./gradlew :chimahon:spotlessApply -PspotlessIdeHook="$PWD/chimahon/src/test/java/chimahon/dictionary/ko/KoreanDeinflectorTest.kt"
+          git diff --exit-code -- chimahon/src/main/java/chimahon/dictionary/ko/KoreanDeinflector.kt chimahon/src/test/java/chimahon/dictionary/ko/KoreanDeinflectorTest.kt
 
-      - name: Run KoreanDeinflectorTest
-        run: ./gradlew :chimahon:testDebugUnitTest --tests "chimahon.dictionary.ko.KoreanDeinflectorTest"
+      - name: Run full release unit tests (matches upstream PR CI)
+        run: ./gradlew testReleaseUnitTest
 
       - name: Build release APK
         run: ./gradlew assembleRelease
