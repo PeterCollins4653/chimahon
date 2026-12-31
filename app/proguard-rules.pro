@@ -323,6 +323,9 @@
  # Keep apache http client
  -keep class org.apache.http.** { *; }
 
+ # Keep ONNX Runtime JNI bindings (Silero VAD)
+ -keep class ai.onnxruntime.** { *; }
+
 # Suggested rules
 -dontwarn com.oracle.svm.core.annotate.AutomaticFeature
 -dontwarn com.oracle.svm.core.annotate.Delete

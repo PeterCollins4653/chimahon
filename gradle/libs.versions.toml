@@ -21,6 +21,7 @@ seeker = "1.2.2"
 media = "1.7.1"
 truetypeparser = "2.1.4"
 chimahon-ffmpeg = "v8.1.1.10"
+onnxruntime-android = "1.20.0"
 litert = "2.1.6"
 quickjs-kt = "1.0.0-alpha13"
 
@@ -93,6 +94,7 @@ torrentserver = "com.github.Diegopyl1209:torrentserver-aniyomi:c18f58e51b"
 media-router = "androidx.mediarouter:mediarouter:1.8.1"
 cast-play-services = "com.google.android.gms:play-services-cast-framework:22.1.0"
 ffmpeg-kit = { module = "com.github.sohilsayed:Chimahon-ffmpeg", version.ref = "chimahon-ffmpeg" }
+onnxruntime-android = { module = "com.microsoft.onnxruntime:onnxruntime-android", version.ref = "onnxruntime-android" }
 smart-exception-java = "com.arthenica:smart-exception-java:0.2.1"
 nanohttpd = { module = "org.nanohttpd:nanohttpd", version = "2.3.1" }
 

@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MoreTime
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Code
@@ -64,8 +65,10 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.ActiveSubtitleSyncUi
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.JimakuState
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.VideoTrack
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.activeSyncStatusLabel
 import eu.kanade.tachiyomi.ui.player.utils.JimakuEntry
 import eu.kanade.tachiyomi.ui.player.utils.JimakuFile
 import kotlinx.collections.immutable.ImmutableList
@@ -93,6 +96,9 @@ fun SubtitlesSheet(
     onOpenSubtitleSettings: () -> Unit,
     onOpenSubtitleDelay: () -> Unit,
     onOpenSubtitleRegex: () -> Unit,
+    activeSubtitleSync: ActiveSubtitleSyncUi?,
+    onOpenSubtitleSync: () -> Unit,
+    onCycleSubtitleSyncMode: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -138,6 +144,25 @@ fun SubtitlesSheet(
                 title = stringResource(MR.strings.player_sheets_add_ext_sub),
                 onClick = onAddSubtitle,
             )
+            JimakuActionRow(
+                icon = Icons.Default.Sync,
+                title = stringResource(MR.strings.player_subtitle_sync_title),
+                subtitle = activeSubtitleSync?.let { activeSyncStatusLabel(it) }
+                    ?: stringResource(MR.strings.player_subtitle_sync_sheet_subtitle),
+                onClick = onOpenSubtitleSync,
+            )
+            if (activeSubtitleSync != null) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = MaterialTheme.padding.medium),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(onClick = onCycleSubtitleSyncMode) {
+                        Text(stringResource(MR.strings.player_subtitle_sync_cycle_mode))
+                    }
+                }
+            }
             JimakuActionRow(
                 icon = Icons.Default.Search,
                 title = "Search Jimaku",

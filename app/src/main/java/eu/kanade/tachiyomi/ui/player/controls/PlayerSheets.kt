@@ -23,8 +23,9 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import dev.vivvvek.seeker.Segment
 import eu.kanade.tachiyomi.ui.player.Decoder
-import eu.kanade.tachiyomi.ui.player.PlayerViewModel.JimakuState
 import eu.kanade.tachiyomi.ui.player.Panels
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.ActiveSubtitleSyncUi
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.JimakuState
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.VideoTrack
 import eu.kanade.tachiyomi.ui.player.Sheets
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.AudioTracksSheet
@@ -60,6 +61,9 @@ fun PlayerSheets(
     onSelectJimakuFile: (JimakuFile) -> Unit,
     onDismissJimaku: () -> Unit,
     onUpdateJimakuTitle: (String) -> Unit,
+    activeSubtitleSync: ActiveSubtitleSyncUi?,
+    onOpenSubtitleSync: () -> Unit,
+    onCycleSubtitleSyncMode: () -> Unit,
 
     // audio sheet
     audioTracks: ImmutableList<VideoTrack>,
@@ -134,6 +138,12 @@ fun PlayerSheets(
                 onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
                 onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
                 onOpenSubtitleRegex = { onOpenPanel(Panels.SubtitleRegex) },
+                activeSubtitleSync = activeSubtitleSync,
+                onOpenSubtitleSync = {
+                    onDismissRequest()
+                    onOpenSubtitleSync()
+                },
+                onCycleSubtitleSyncMode = onCycleSubtitleSyncMode,
                 onDismissRequest = onDismissRequest,
             )
         }

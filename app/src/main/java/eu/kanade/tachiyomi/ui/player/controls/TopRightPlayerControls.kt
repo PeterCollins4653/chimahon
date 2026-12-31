@@ -23,15 +23,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Audiotrack
+import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.HighQuality
+import androidx.compose.material.icons.filled.LinearScale
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.SyncDisabled
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.player.CastManager
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.ActiveSubtitleSyncUi
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.SubtitleSyncDisplayMode
 import eu.kanade.tachiyomi.ui.player.cast.components.CastButton
 import eu.kanade.tachiyomi.ui.player.controls.components.AutoPlaySwitch
 import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
@@ -46,6 +51,9 @@ fun TopRightPlayerControls(
     // subtitles
     onSubtitlesClick: () -> Unit,
     onSubtitlesLongClick: () -> Unit,
+    activeSubtitleSync: ActiveSubtitleSyncUi? = null,
+    onCycleSubtitleSyncMode: () -> Unit = {},
+    onOpenSubtitleSync: () -> Unit = {},
 
     // audio
     onAudioClick: () -> Unit,
@@ -83,6 +91,18 @@ fun TopRightPlayerControls(
                 castState = castState,
                 onClick = onCastClick,
                 modifier = Modifier.padding(horizontal = MaterialTheme.padding.mediumSmall),
+            )
+        }
+        if (activeSubtitleSync != null) {
+            ControlsButton(
+                icon = when (activeSubtitleSync.mode) {
+                    SubtitleSyncDisplayMode.Auto -> Icons.Default.ContentCut
+                    SubtitleSyncDisplayMode.Constant -> Icons.Default.LinearScale
+                    SubtitleSyncDisplayMode.Off -> Icons.Default.SyncDisabled
+                },
+                onClick = onCycleSubtitleSyncMode,
+                onLongClick = onOpenSubtitleSync,
+                horizontalSpacing = MaterialTheme.padding.mediumSmall,
             )
         }
         ControlsButton(

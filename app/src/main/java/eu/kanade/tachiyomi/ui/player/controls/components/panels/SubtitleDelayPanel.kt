@@ -28,6 +28,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -35,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -43,7 +45,9 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -60,7 +64,9 @@ import androidx.compose.ui.unit.dp
 import androidx.constraintlayout.compose.ConstraintLayout
 import dev.icerock.moko.resources.StringResource
 import eu.kanade.presentation.player.components.OutlinedNumericChooser
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.ActiveSubtitleSyncUi
 import eu.kanade.tachiyomi.ui.player.controls.CARDS_MAX_WIDTH
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.activeSyncStatusLabel
 import eu.kanade.tachiyomi.ui.player.controls.panelCardsColors
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import `is`.xyz.mpv.MPVLib
@@ -77,6 +83,10 @@ import kotlin.math.roundToInt
 fun SubtitleDelayPanel(
     animeId: Long?,
     episodeId: Long?,
+    syncRevision: Int,
+    activeSubtitleSync: ActiveSubtitleSyncUi?,
+    onOpenSubtitleSync: () -> Unit,
+    onCycleSubtitleSyncMode: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,6 +134,16 @@ fun SubtitleDelayPanel(
         var lastSavedDelay by remember { mutableIntStateOf(delay) }
         var lastSavedSecondaryDelay by remember { mutableIntStateOf(secondaryDelay) }
         var lastSavedSpeed by remember { mutableFloatStateOf(speed) }
+        LaunchedEffect(syncRevision) {
+            if (syncRevision > 0) {
+                val updatedDelay = (MPVLib.getPropertyDouble("sub-delay") * 1000).roundToInt()
+                val updatedSecondaryDelay = (MPVLib.getPropertyDouble("secondary-sub-delay") * 1000).roundToInt()
+                delay = updatedDelay
+                secondaryDelay = updatedSecondaryDelay
+                lastSavedDelay = updatedDelay
+                lastSavedSecondaryDelay = updatedSecondaryDelay
+            }
+        }
         LaunchedEffect(delay, secondaryDelay, speed) {
             if (episodeId == null) return@LaunchedEffect
             delay(300)
@@ -174,6 +194,9 @@ fun SubtitleDelayPanel(
             onSpeedChange = { speed = round(it * 1000) / 1000f },
             affectedSubtitle = affectedSubtitle,
             onTypeChange = { affectedSubtitle = it },
+            activeSubtitleSync = activeSubtitleSync,
+            onOpenSubtitleSync = onOpenSubtitleSync,
+            onCycleSubtitleSyncMode = onCycleSubtitleSyncMode,
             onApply = {
                 preferences.subtitlesDelayForAnime(animeId).set(delay)
                 preferences.subtitlesSecondaryDelayForAnime(animeId).set(secondaryDelay)
@@ -201,6 +224,9 @@ fun SubtitleDelayCard(
     onSpeedChange: (Float) -> Unit,
     affectedSubtitle: SubtitleDelayType,
     onTypeChange: (SubtitleDelayType) -> Unit,
+    activeSubtitleSync: ActiveSubtitleSyncUi?,
+    onOpenSubtitleSync: () -> Unit,
+    onCycleSubtitleSyncMode: () -> Unit,
     onApply: () -> Unit,
     onReset: () -> Unit,
     onClose: () -> Unit,
@@ -232,6 +258,34 @@ fun SubtitleDelayCard(
                 }
 
                 else -> {}
+            }
+            OutlinedButton(
+                onClick = onOpenSubtitleSync,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Sync,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.size(MaterialTheme.padding.extraSmall))
+                Text(stringResource(MR.strings.player_subtitle_sync_delay_button))
+            }
+            if (activeSubtitleSync != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = activeSyncStatusLabel(activeSubtitleSync),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(onClick = onCycleSubtitleSyncMode) {
+                        Text(stringResource(MR.strings.player_subtitle_sync_cycle_mode))
+                    }
+                }
             }
         },
         delayType = DelayType.Subtitle,

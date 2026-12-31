@@ -95,11 +95,21 @@ import eu.kanade.tachiyomi.ui.player.utils.JimakuApi
 import eu.kanade.tachiyomi.ui.player.utils.JimakuEntry
 import eu.kanade.tachiyomi.ui.player.utils.JimakuFile
 import eu.kanade.tachiyomi.ui.player.utils.JimakuMediaGuess
+import eu.kanade.tachiyomi.ui.player.utils.AlignSubtitlesOptions
+import eu.kanade.tachiyomi.ui.player.utils.AlignmentMode
+import eu.kanade.tachiyomi.ui.player.utils.ExtractedSubtitleTrack
+import eu.kanade.tachiyomi.ui.player.utils.SubtitleAlignmentResult
+import eu.kanade.tachiyomi.ui.player.utils.SubtitleAudioExtractor
+import eu.kanade.tachiyomi.ui.player.utils.SubtitleAudioSyncAligner
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleListEmptyReason
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleListTiming
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleListTrack
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleRegexFilterOptions
+import eu.kanade.tachiyomi.ui.player.utils.SubtitleTrackCueExtractor
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
+import eu.kanade.tachiyomi.ui.player.utils.alignSubtitles
+import eu.kanade.tachiyomi.ui.player.utils.formatSignedOffsetMs
+import eu.kanade.tachiyomi.ui.player.utils.rewriteSubtitleTimings
 import eu.kanade.tachiyomi.ui.player.utils.appendLiveSubtitleCue
 import eu.kanade.tachiyomi.ui.player.utils.computeCueSeekTargetSeconds
 import eu.kanade.tachiyomi.ui.player.utils.decodeSubtitleCues
@@ -187,6 +197,8 @@ import java.util.Date
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.collections.first
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 private const val VIDEO_SELECTION_DELIMITER = "\u001e"
 class PlayerViewModelProviderFactory(
@@ -268,6 +280,34 @@ class PlayerViewModel @JvmOverloads constructor(
     val selectedSubtitles = _selectedSubtitles.asStateFlow()
     private val _jimakuState = MutableStateFlow<JimakuState>(JimakuState.Idle)
     val jimakuState = _jimakuState.asStateFlow()
+    private val _subtitleSyncState = MutableStateFlow<SubtitleSyncState>(SubtitleSyncState.Idle)
+    val subtitleSyncState = _subtitleSyncState.asStateFlow()
+    private val _activeSubtitleSync = MutableStateFlow<ActiveSubtitleSyncUi?>(null)
+    val activeSubtitleSync = _activeSubtitleSync.asStateFlow()
+    private val _subtitleSyncRevision = MutableStateFlow(0)
+    val subtitleSyncRevision = _subtitleSyncRevision.asStateFlow()
+    private var subtitleSyncJob: Job? = null
+    private var activeSubtitleSyncSession: ActiveSubtitleSyncSession? = null
+    private val subtitleCueExtractor by lazy {
+        SubtitleTrackCueExtractor(
+            context = activity.applicationContext,
+            cacheDir = activity.cacheDir,
+            json = subtitleJson,
+            getVideo = { currentVideo.value },
+            getSource = { currentSource.value },
+            getSelectedSubtitles = { selectedSubtitles.value },
+            resolveContentUriForTrack = ::resolveContentUriForSubtitleTrack,
+        )
+    }
+    private val subtitleAudioExtractor by lazy {
+        SubtitleAudioExtractor(
+            context = activity.applicationContext,
+            cacheDir = activity.cacheDir,
+            getMpvPath = { MPVLib.getPropertyString("path") },
+            getVideo = { currentVideo.value },
+            getSource = { currentSource.value },
+        )
+    }
     private val _subtitlesVisible = MutableStateFlow(true)
     val subtitlesVisible = _subtitlesVisible.asStateFlow()
     private val _subtitleCues = MutableStateFlow<ImmutableList<SubtitleCue>>(persistentListOf())
@@ -545,6 +585,13 @@ class PlayerViewModel @JvmOverloads constructor(
             null
         }
     }
+    val getTrackFfIndex: (Int) -> Int? = {
+        if (it != -1) {
+            MPVLib.getPropertyInt("track-list/$it/ff-index")?.takeIf { idx -> idx >= 0 }
+        } else {
+            null
+        }
+    }
 
     private var trackLoadingJob: Job? = null
     fun loadTracks() {
@@ -568,10 +615,18 @@ class PlayerViewModel @JvmOverloads constructor(
                                 language = getTrackLanguage(i),
                                 externalFilename = getTrackExternalFilename(i),
                                 codec = getTrackCodec(i),
+                                ffIndex = getTrackFfIndex(i),
                             )
                             subTracks.add(track)
                         }
-                        "audio" -> audioTracks.add(VideoTrack(getTrackMPVId(i), getTrackTitle(i), getTrackLanguage(i)))
+                        "audio" -> audioTracks.add(
+                            VideoTrack(
+                                id = getTrackMPVId(i),
+                                name = getTrackTitle(i),
+                                language = getTrackLanguage(i),
+                                ffIndex = getTrackFfIndex(i),
+                            ),
+                        )
                         else -> error("Unrecognized track type")
                     }
                 }
@@ -620,7 +675,551 @@ class PlayerViewModel @JvmOverloads constructor(
         val language: String?,
         val externalFilename: String? = null,
         val codec: String? = null,
+        val ffIndex: Int? = null,
     )
+
+    enum class SubtitleSyncDisplayMode {
+        Auto,
+        Constant,
+        Off,
+    }
+
+    enum class SubtitleSyncSource {
+        Subtitle,
+        Audio,
+    }
+
+    @Immutable
+    data class ActiveSubtitleSyncUi(
+        val source: SubtitleSyncSource,
+        val mode: SubtitleSyncDisplayMode,
+        val constantOffsetMs: Long,
+        val segmentCount: Int,
+        val canUseSplits: Boolean,
+    )
+
+    sealed interface SubtitleSyncReference {
+        data class Track(val trackId: Int) : SubtitleSyncReference
+        data class LocalFile(val uri: Uri, val displayName: String) : SubtitleSyncReference
+        data object VideoAudio : SubtitleSyncReference
+    }
+
+    sealed interface SubtitleSyncState {
+        data object Idle : SubtitleSyncState
+
+        data class Open(
+            val targetTrackId: Int?,
+            val reference: SubtitleSyncReference?,
+            val mode: AlignmentMode = AlignmentMode.Auto,
+            val isWorking: Boolean = false,
+            val workingMessage: String? = null,
+            val errorMessage: String? = null,
+        ) : SubtitleSyncState
+    }
+
+    private data class ActiveSubtitleSyncSession(
+        val targetTrackId: Int,
+        val targetTrackTitle: String,
+        val isSecondary: Boolean,
+        val originalPrimarySid: Int,
+        val originalSecondarySid: Int,
+        val originalDelaySec: Double,
+        val originalSecondaryDelaySec: Double,
+        val source: SubtitleSyncSource,
+        val extractedTarget: ExtractedSubtitleTrack,
+        val autoResult: SubtitleAlignmentResult,
+        val constantResult: SubtitleAlignmentResult,
+        var mode: SubtitleSyncDisplayMode,
+        var syncedTrackId: Int? = null,
+        var tempSplitFile: File? = null,
+    ) {
+        val canUseSplits: Boolean
+            get() = source == SubtitleSyncSource.Subtitle &&
+                autoResult.usedSplits &&
+                extractedTarget.rawText != null
+
+        fun toUi(): ActiveSubtitleSyncUi = ActiveSubtitleSyncUi(
+            source = source,
+            mode = mode,
+            constantOffsetMs = constantResult.offsetMs,
+            segmentCount = autoResult.segments.size,
+            canUseSplits = canUseSplits,
+        )
+    }
+
+    private fun resolveContentUriForSubtitleTrack(track: VideoTrack): Uri? {
+        val episodeId = currentSubtitleEpisodeId() ?: return null
+        val targetKey = track.selectionKey()
+        val match = synchronized(addedTracksLock) {
+            addedSubtitleTracksByEpisodeId[episodeId]?.firstOrNull {
+                it.isContentUri && (it.selectionKey() == targetKey || it.title == track.name)
+            }
+        } ?: return null
+        return runCatching { Uri.parse(match.uriString) }.getOrNull()
+    }
+
+    fun openSubtitleSyncDialog() {
+        val textTracks = subtitleTracks.value.filterNot { isImageSubtitleCodec(it.codec) }
+        val (primarySid, secondarySid) = selectedSubtitles.value
+        val activeSession = activeSubtitleSyncSession
+        val defaultTarget = activeSession?.targetTrackId?.takeIf { id -> textTracks.any { it.id == id } }
+            ?: textTracks.firstOrNull { it.id == primarySid }?.id
+            ?: textTracks.firstOrNull { it.id == secondarySid }?.id
+            ?: textTracks.firstOrNull()?.id
+
+        val defaultRef: SubtitleSyncReference? = textTracks
+            .firstOrNull { it.id != defaultTarget }
+            ?.let { SubtitleSyncReference.Track(it.id) }
+            ?: if (defaultTarget != null) SubtitleSyncReference.VideoAudio else null
+
+        val existing = _subtitleSyncState.value as? SubtitleSyncState.Open
+        _subtitleSyncState.value = SubtitleSyncState.Open(
+            targetTrackId = existing?.targetTrackId?.takeIf { id -> textTracks.any { it.id == id } } ?: defaultTarget,
+            reference = existing?.reference ?: defaultRef,
+            mode = existing?.mode ?: AlignmentMode.Auto,
+        )
+    }
+
+    fun dismissSubtitleSyncDialog() {
+        subtitleSyncJob?.cancel()
+        subtitleSyncJob = null
+        _subtitleSyncState.value = SubtitleSyncState.Idle
+    }
+
+    fun selectSubtitleSyncTarget(trackId: Int) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val adjustedRef = if ((current.reference as? SubtitleSyncReference.Track)?.trackId == trackId) {
+            subtitleTracks.value
+                .filterNot { isImageSubtitleCodec(it.codec) || it.id == trackId }
+                .firstOrNull()
+                ?.let { SubtitleSyncReference.Track(it.id) }
+                ?: SubtitleSyncReference.VideoAudio
+        } else {
+            current.reference
+        }
+        _subtitleSyncState.value = current.copy(
+            targetTrackId = trackId,
+            reference = adjustedRef,
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncReferenceTrack(trackId: Int) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        _subtitleSyncState.value = current.copy(
+            reference = SubtitleSyncReference.Track(trackId),
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncReferenceFile(uri: Uri) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val name = runCatching { uri.getFileName(activity) }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment
+            ?: "subtitle"
+        _subtitleSyncState.value = current.copy(
+            reference = SubtitleSyncReference.LocalFile(uri, name),
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncReferenceAudio() {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        _subtitleSyncState.value = current.copy(
+            reference = SubtitleSyncReference.VideoAudio,
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncMode(mode: AlignmentMode) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        _subtitleSyncState.value = current.copy(
+            mode = mode,
+            errorMessage = null,
+        )
+    }
+
+    fun runAndApplySubtitleSync() {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val targetId = current.targetTrackId ?: return
+        val reference = current.reference ?: return
+        val targetTrack = subtitleTracks.value.firstOrNull { it.id == targetId } ?: return
+
+        subtitleSyncJob?.cancel()
+        subtitleSyncJob = viewModelScope.launch {
+            _subtitleSyncState.value = current.copy(
+                isWorking = true,
+                workingMessage = activity.stringResource(MR.strings.player_subtitle_sync_extracting),
+                errorMessage = null,
+            )
+
+            try {
+                // If re-syncing the same target track while a split copy is active, reuse the original extracted target
+                val priorSession = activeSubtitleSyncSession
+                val targetExtracted = if (priorSession != null && priorSession.targetTrackId == targetId) {
+                    priorSession.extractedTarget
+                } else {
+                    subtitleCueExtractor.extractFromTrack(targetTrack)
+                }
+
+                if (targetExtracted == null || targetExtracted.cues.isEmpty()) {
+                    failSyncDialog(activity.stringResource(MR.strings.player_subtitle_sync_error_target))
+                    return@launch
+                }
+
+                val isAudio = reference is SubtitleSyncReference.VideoAudio
+                val autoResult: SubtitleAlignmentResult
+                val constantResult: SubtitleAlignmentResult
+
+                if (isAudio) {
+                    updateSyncWorkingMessage(activity.stringResource(MR.strings.player_subtitle_sync_extracting_audio))
+                    val audioTrack = audioTracks.value.firstOrNull { it.id == selectedAudio.value }
+                    val videoDurationSec = duration.value.toDouble().takeIf { it > 0.0 }
+                    val firstStartSec = max(0.0, pos.value.toDouble() - 15.0)
+
+                    val firstFrames = subtitleAudioExtractor.extractSpeechFrames(
+                        windowStartSec = firstStartSec,
+                        audioFfIndex = audioTrack?.ffIndex,
+                    )
+                    if (firstFrames.isEmpty()) {
+                        failSyncDialog(activity.stringResource(MR.strings.player_subtitle_sync_error_audio_extract))
+                        return@launch
+                    }
+
+                    updateSyncWorkingMessage(activity.stringResource(MR.strings.player_subtitle_sync_aligning))
+                    var eval = withContext(Dispatchers.Default) {
+                        SubtitleAudioSyncAligner.alignSubtitlesToSpeechProbabilities(targetExtracted.cues, firstFrames)
+                    }
+
+                    // If current window was an OP/ED song or lacked dialogue, automatically probe one window ahead
+                    val probe2StartSec = firstStartSec + 120.0
+                    if (
+                        (!eval.ready || !eval.metrics.isUniqueMatch) &&
+                        (videoDurationSec == null || probe2StartSec + 30.0 < videoDurationSec)
+                    ) {
+                        updateSyncWorkingMessage(activity.stringResource(MR.strings.player_subtitle_sync_extracting_audio))
+                        val secondFrames = subtitleAudioExtractor.extractSpeechFrames(
+                            windowStartSec = probe2StartSec,
+                            audioFfIndex = audioTrack?.ffIndex,
+                        )
+                        if (secondFrames.isNotEmpty()) {
+                            updateSyncWorkingMessage(activity.stringResource(MR.strings.player_subtitle_sync_aligning))
+                            val secondEval = withContext(Dispatchers.Default) {
+                                SubtitleAudioSyncAligner.alignSubtitlesToSpeechProbabilities(
+                                    targetExtracted.cues,
+                                    secondFrames,
+                                )
+                            }
+                            if (secondEval.metrics.isUniqueMatch || (!eval.ready && secondEval.ready)) {
+                                eval = secondEval
+                            }
+                        }
+                    }
+
+                    if (!eval.ready) {
+                        failSyncDialog(activity.stringResource(MR.strings.player_subtitle_sync_error_audio_no_speech))
+                        return@launch
+                    }
+                    if (!eval.metrics.isUniqueMatch || eval.result.segments.isEmpty()) {
+                        failSyncDialog(activity.stringResource(MR.strings.player_subtitle_sync_error_audio_no_match))
+                        return@launch
+                    }
+
+                    constantResult = eval.result
+                    autoResult = eval.result
+                } else {
+                    val referenceExtracted = when (reference) {
+                        is SubtitleSyncReference.Track -> {
+                            val refTrack = subtitleTracks.value.firstOrNull { it.id == reference.trackId }
+                            refTrack?.let { subtitleCueExtractor.extractFromTrack(it) }
+                        }
+                        is SubtitleSyncReference.LocalFile -> {
+                            subtitleCueExtractor.extractFromUri(reference.uri)
+                        }
+                        SubtitleSyncReference.VideoAudio -> null
+                    }
+
+                    if (referenceExtracted == null || referenceExtracted.cues.isEmpty()) {
+                        failSyncDialog(activity.stringResource(MR.strings.player_subtitle_sync_error_reference))
+                        return@launch
+                    }
+
+                    updateSyncWorkingMessage(activity.stringResource(MR.strings.player_subtitle_sync_aligning))
+                    val pair = withContext(Dispatchers.Default) {
+                        val auto = alignSubtitles(
+                            primary = targetExtracted.cues,
+                            reference = referenceExtracted.cues,
+                            options = AlignSubtitlesOptions(mode = AlignmentMode.Auto),
+                        )
+                        val constant = if (auto.usedSplits) {
+                            alignSubtitles(
+                                primary = targetExtracted.cues,
+                                reference = referenceExtracted.cues,
+                                options = AlignSubtitlesOptions(mode = AlignmentMode.Constant),
+                            )
+                        } else {
+                            auto
+                        }
+                        auto to constant
+                    }
+                    autoResult = pair.first
+                    constantResult = pair.second
+
+                    if (constantResult.confidence <= 0.0 || constantResult.segments.isEmpty()) {
+                        failSyncDialog(activity.stringResource(MR.strings.player_subtitle_sync_error_no_match))
+                        return@launch
+                    }
+                }
+
+                updateSyncWorkingMessage(activity.stringResource(MR.strings.player_subtitle_sync_applying))
+
+                val (primarySid, secondarySid) = selectedSubtitles.value
+                val isSecondary = priorSession?.takeIf { it.targetTrackId == targetId }?.isSecondary
+                    ?: (targetId == secondarySid && targetId != primarySid)
+                val originalPrimarySid = priorSession?.originalPrimarySid ?: primarySid
+                val originalSecondarySid = priorSession?.originalSecondarySid ?: secondarySid
+                val originalDelaySec = priorSession?.originalDelaySec
+                    ?: (MPVLib.getPropertyDouble("sub-delay") ?: 0.0)
+                val originalSecondaryDelaySec = priorSession?.originalSecondaryDelaySec
+                    ?: (MPVLib.getPropertyDouble("secondary-sub-delay") ?: 0.0)
+
+                // Clean up any previous temporary split track/file before applying the new session
+                cleanupSessionSplitTrack(priorSession)
+
+                val source = if (isAudio) SubtitleSyncSource.Audio else SubtitleSyncSource.Subtitle
+                val desiredMode = if (
+                    source == SubtitleSyncSource.Subtitle &&
+                    current.mode == AlignmentMode.Auto &&
+                    autoResult.usedSplits &&
+                    targetExtracted.rawText != null
+                ) {
+                    SubtitleSyncDisplayMode.Auto
+                } else {
+                    SubtitleSyncDisplayMode.Constant
+                }
+
+                val session = ActiveSubtitleSyncSession(
+                    targetTrackId = targetId,
+                    targetTrackTitle = targetTrack.name.ifBlank { "Track $targetId" },
+                    isSecondary = isSecondary,
+                    originalPrimarySid = originalPrimarySid,
+                    originalSecondarySid = originalSecondarySid,
+                    originalDelaySec = originalDelaySec,
+                    originalSecondaryDelaySec = originalSecondaryDelaySec,
+                    source = source,
+                    extractedTarget = targetExtracted,
+                    autoResult = autoResult,
+                    constantResult = constantResult,
+                    mode = desiredMode,
+                )
+
+                val appliedMode = applySubtitleSyncSessionMode(session, desiredMode)
+                session.mode = appliedMode
+                activeSubtitleSyncSession = session
+                _activeSubtitleSync.value = session.toUi()
+                _subtitleSyncState.value = SubtitleSyncState.Idle
+
+                val activeResult = if (appliedMode == SubtitleSyncDisplayMode.Auto) autoResult else constantResult
+                val confidencePct = (activeResult.confidence * 100.0).roundToInt().coerceIn(0, 100)
+                val baseToast = when {
+                    appliedMode == SubtitleSyncDisplayMode.Auto -> activity.stringResource(
+                        MR.strings.player_subtitle_sync_toast_sub_cuts,
+                        autoResult.segments.size,
+                        confidencePct,
+                    )
+                    source == SubtitleSyncSource.Audio -> activity.stringResource(
+                        MR.strings.player_subtitle_sync_toast_audio_constant,
+                        formatSignedOffsetMs(constantResult.offsetMs),
+                        confidencePct,
+                    )
+                    else -> activity.stringResource(
+                        MR.strings.player_subtitle_sync_toast_sub_constant,
+                        formatSignedOffsetMs(constantResult.offsetMs),
+                        confidencePct,
+                    )
+                }
+                val toastText = if (activeResult.confidence < 0.45) {
+                    baseToast + activity.stringResource(MR.strings.player_subtitle_sync_toast_low_conf_suffix)
+                } else {
+                    baseToast
+                }
+                playerUpdate.update { PlayerUpdates.ShowText(toastText) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Subtitle sync failed" }
+                failSyncDialog(e.message ?: activity.stringResource(MR.strings.player_subtitle_sync_error_no_match))
+            }
+        }
+    }
+
+    fun cycleSubtitleSyncMode() {
+        val session = activeSubtitleSyncSession ?: return
+        val nextMode = when (session.mode) {
+            SubtitleSyncDisplayMode.Auto -> SubtitleSyncDisplayMode.Constant
+            SubtitleSyncDisplayMode.Constant -> SubtitleSyncDisplayMode.Off
+            SubtitleSyncDisplayMode.Off -> if (session.canUseSplits) {
+                SubtitleSyncDisplayMode.Auto
+            } else {
+                SubtitleSyncDisplayMode.Constant
+            }
+        }
+
+        viewModelScope.launch {
+            val applied = applySubtitleSyncSessionMode(session, nextMode)
+            session.mode = applied
+            _activeSubtitleSync.value = session.toUi()
+
+            val toastText = when (applied) {
+                SubtitleSyncDisplayMode.Auto -> activity.stringResource(
+                    MR.strings.player_subtitle_sync_toast_mode_cuts,
+                    session.autoResult.segments.size,
+                )
+                SubtitleSyncDisplayMode.Constant -> {
+                    val offset = formatSignedOffsetMs(session.constantResult.offsetMs)
+                    if (session.source == SubtitleSyncSource.Audio) {
+                        activity.stringResource(MR.strings.player_subtitle_sync_toast_mode_audio_constant, offset)
+                    } else {
+                        activity.stringResource(MR.strings.player_subtitle_sync_toast_mode_constant, offset)
+                    }
+                }
+                SubtitleSyncDisplayMode.Off -> activity.stringResource(MR.strings.player_subtitle_sync_toast_mode_off)
+            }
+            playerUpdate.update { PlayerUpdates.ShowText(toastText) }
+        }
+    }
+
+    private suspend fun applySubtitleSyncSessionMode(
+        session: ActiveSubtitleSyncSession,
+        targetMode: SubtitleSyncDisplayMode,
+    ): SubtitleSyncDisplayMode {
+        cleanupSessionSplitTrack(session)
+
+        if (targetMode == SubtitleSyncDisplayMode.Auto && session.canUseSplits) {
+            val rawText = session.extractedTarget.rawText
+            val rewritten = rawText?.let { text ->
+                withContext(Dispatchers.Default) {
+                    rewriteSubtitleTimings(
+                        text = text,
+                        segments = session.autoResult.segments,
+                        extensionHint = session.extractedTarget.format.extension,
+                    )
+                }
+            }
+
+            if (rewritten != null) {
+                val outFile = withContext(Dispatchers.IO) {
+                    val dir = File(activity.cacheDir, "synced_subtitles").apply { mkdirs() }
+                    val ext = session.extractedTarget.format.extension
+                    File(dir, "synced_${System.nanoTime()}.$ext").apply {
+                        writeText(rewritten, Charsets.UTF_8)
+                    }
+                }
+                val title = "${session.targetTrackTitle} (Synced)"
+                MPVLib.command(arrayOf("sub-add", outFile.absolutePath, "cached", title))
+                val newSid = findNewestTrackIdByPath(outFile.absolutePath)
+                if (newSid != null) {
+                    session.tempSplitFile = outFile
+                    session.syncedTrackId = newSid
+                    if (session.isSecondary) {
+                        activity.player.secondarySid = newSid
+                        MPVLib.setPropertyDouble("secondary-sub-delay", 0.0)
+                    } else {
+                        activity.player.sid = newSid
+                        MPVLib.setPropertyDouble("sub-delay", 0.0)
+                    }
+                    persistSubtitleSyncDelay(isSecondary = session.isSecondary, delayMs = 0)
+                    loadTracks()
+                    _subtitleSyncRevision.update { it + 1 }
+                    return SubtitleSyncDisplayMode.Auto
+                } else {
+                    runCatching { outFile.delete() }
+                }
+            }
+        }
+
+        // Restore original track selection (for Constant offset or Off)
+        if (session.isSecondary) {
+            if (session.originalSecondarySid >= 0) activity.player.secondarySid = session.originalSecondarySid
+        } else {
+            if (session.originalPrimarySid >= 0) activity.player.sid = session.originalPrimarySid
+        }
+
+        val delaySec = if (targetMode == SubtitleSyncDisplayMode.Off) {
+            if (session.isSecondary) session.originalSecondaryDelaySec else session.originalDelaySec
+        } else {
+            session.constantResult.offsetMs / 1000.0
+        }
+        val property = if (session.isSecondary) "secondary-sub-delay" else "sub-delay"
+        MPVLib.setPropertyDouble(property, delaySec)
+        persistSubtitleSyncDelay(isSecondary = session.isSecondary, delayMs = (delaySec * 1000.0).roundToInt())
+        loadTracks()
+        _subtitleSyncRevision.update { it + 1 }
+        return if (targetMode == SubtitleSyncDisplayMode.Off) {
+            SubtitleSyncDisplayMode.Off
+        } else {
+            SubtitleSyncDisplayMode.Constant
+        }
+    }
+
+    private fun persistSubtitleSyncDelay(isSecondary: Boolean, delayMs: Int) {
+        val epId = currentEpisode.value?.id ?: return
+        val aId = currentAnime.value?.id
+        if (isSecondary) {
+            subtitlePreferences.subtitlesSecondaryDelayForEpisode(epId, aId).set(delayMs)
+        } else {
+            subtitlePreferences.subtitlesDelayForEpisode(epId, aId).set(delayMs)
+        }
+    }
+
+    private fun cleanupSessionSplitTrack(session: ActiveSubtitleSyncSession?) {
+        if (session == null) return
+        session.syncedTrackId?.let { sid ->
+            runCatching { MPVLib.command(arrayOf("sub-remove", sid.toString())) }
+        }
+        session.syncedTrackId = null
+        session.tempSplitFile?.let { file -> runCatching { file.delete() } }
+        session.tempSplitFile = null
+    }
+
+    private fun findNewestTrackIdByPath(absolutePath: String): Int? {
+        val count = MPVLib.getPropertyInt("track-list/count") ?: return null
+        for (i in count - 1 downTo 0) {
+            if (MPVLib.getPropertyString("track-list/$i/type") != "sub") continue
+            val ext = MPVLib.getPropertyString("track-list/$i/external-filename")
+            if (ext == absolutePath) {
+                return MPVLib.getPropertyInt("track-list/$i/id")
+            }
+        }
+        return null
+    }
+
+    private fun updateSyncWorkingMessage(message: String) {
+        _subtitleSyncState.update { state ->
+            (state as? SubtitleSyncState.Open)?.copy(workingMessage = message) ?: state
+        }
+    }
+
+    private fun failSyncDialog(message: String) {
+        _subtitleSyncState.update { state ->
+            (state as? SubtitleSyncState.Open)?.copy(
+                isWorking = false,
+                workingMessage = null,
+                errorMessage = message,
+            ) ?: state
+        }
+    }
+
+    private fun resetSubtitleSyncSession() {
+        subtitleSyncJob?.cancel()
+        subtitleSyncJob = null
+        cleanupSessionSplitTrack(activeSubtitleSyncSession)
+        activeSubtitleSyncSession = null
+        _activeSubtitleSync.value = null
+        _subtitleSyncState.value = SubtitleSyncState.Idle
+        runCatching { File(activity.cacheDir, "synced_subtitles").deleteRecursively() }
+    }
 
     private data class SubtitleLinesCacheKey(
         val track: SubtitleListTrack,
@@ -1842,6 +2441,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        resetSubtitleSyncSession()
         flushAnimeWatchStats()
         if (currentEpisode.value != null) {
             saveWatchingProgress(currentEpisode.value!!)
@@ -2902,6 +3502,7 @@ class PlayerViewModel @JvmOverloads constructor(
         currentHosterList = hosters
 
         if (!hosters.isNullOrEmpty()) {
+            resetSubtitleSyncSession()
             _currentEpisode.update { _ -> chosenEpisode }
             updateEpisode(chosenEpisode)
             applySubtitleDelayForAnime(anime.id)

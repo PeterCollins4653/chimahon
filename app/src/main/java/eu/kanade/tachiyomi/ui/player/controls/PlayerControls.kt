@@ -81,6 +81,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.SubtitleSyncDialog
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -577,6 +578,7 @@ fun PlayerControls(
                 // Top right controls
                 val autoPlayEnabled by playerPreferences.autoplayEnabled().collectAsState()
                 val isEpisodeOnline by viewModel.isEpisodeOnline.collectAsState()
+                val activeSubtitleSync by viewModel.activeSubtitleSync.collectAsState()
                 AnimatedVisibility(
                     controlsShown && !areControlsLocked,
                     enter = if (!reduceMotion) {
@@ -601,6 +603,9 @@ fun PlayerControls(
                         onToggleAutoPlay = { viewModel.setAutoPlay(it) },
                         onSubtitlesClick = { viewModel.showSheet(Sheets.SubtitleTracks) },
                         onSubtitlesLongClick = { viewModel.showPanel(Panels.SubtitleSettings) },
+                        activeSubtitleSync = activeSubtitleSync,
+                        onCycleSubtitleSyncMode = viewModel::cycleSubtitleSyncMode,
+                        onOpenSubtitleSync = viewModel::openSubtitleSyncDialog,
                         onAudioClick = { viewModel.showSheet(Sheets.AudioTracks) },
                         onAudioLongClick = { viewModel.showPanel(Panels.AudioDelay) },
                         onQualityClick = { viewModel.showSheet(Sheets.QualityTracks) },
@@ -712,6 +717,9 @@ fun PlayerControls(
         val showSubtitles by subtitlePreferences.screenshotSubtitles().collectAsState()
         val showFailedHosters by playerPreferences.showFailedHosters().collectAsState()
         val emptyHosters by playerPreferences.showEmptyHosters().collectAsState()
+        val subtitleSyncState by viewModel.subtitleSyncState.collectAsState()
+        val activeSubtitleSyncUi by viewModel.activeSubtitleSync.collectAsState()
+        val subtitleSyncRevision by viewModel.subtitleSyncRevision.collectAsState()
 
         PlayerSheets(
             sheetShown = sheetShown,
@@ -728,6 +736,9 @@ fun PlayerControls(
             onSelectJimakuFile = viewModel::downloadJimakuSubtitle,
             onDismissJimaku = viewModel::dismissJimakuDialog,
             onUpdateJimakuTitle = viewModel::updateJimakuTitle,
+            activeSubtitleSync = activeSubtitleSyncUi,
+            onOpenSubtitleSync = viewModel::openSubtitleSyncDialog,
+            onCycleSubtitleSyncMode = viewModel::cycleSubtitleSyncMode,
             audioTracks = audioTracks.toImmutableList(),
             selectedAudio = selectedAudio,
             onAddAudio = viewModel::addAudio,
@@ -784,6 +795,10 @@ fun PlayerControls(
             subtitleListTiming = subtitleListTiming,
             animeId = anime?.id,
             episodeId = currentEpisode?.id,
+            subtitleSyncRevision = subtitleSyncRevision,
+            activeSubtitleSync = activeSubtitleSyncUi,
+            onOpenSubtitleSync = viewModel::openSubtitleSyncDialog,
+            onCycleSubtitleSyncMode = viewModel::cycleSubtitleSyncMode,
             onSelectSubtitleListTrack = viewModel::setSubtitleListTrack,
             onSelectSubtitleCue = viewModel::selectSubtitleCue,
             onLookupSubtitleCueWord = openSubtitleListLookup,
@@ -808,6 +823,20 @@ fun PlayerControls(
                 activity.changeEpisode(it)
             },
             onDismissRequest = { viewModel.showDialog(Dialogs.None) },
+        )
+
+        SubtitleSyncDialog(
+            state = subtitleSyncState,
+            activeSync = activeSubtitleSyncUi,
+            tracks = subtitles.toImmutableList(),
+            onSelectTargetTrack = viewModel::selectSubtitleSyncTarget,
+            onSelectReferenceTrack = viewModel::selectSubtitleSyncReferenceTrack,
+            onSelectReferenceFile = viewModel::selectSubtitleSyncReferenceFile,
+            onSelectReferenceAudio = viewModel::selectSubtitleSyncReferenceAudio,
+            onSelectMode = viewModel::selectSubtitleSyncMode,
+            onRunAndApply = viewModel::runAndApplySubtitleSync,
+            onCycleMode = viewModel::cycleSubtitleSyncMode,
+            onDismissRequest = viewModel::dismissSubtitleSyncDialog,
         )
 
         if (subtitleLookupRequest != null && panel != Panels.None) {

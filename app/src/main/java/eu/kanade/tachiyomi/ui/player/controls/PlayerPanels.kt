@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import eu.kanade.tachiyomi.ui.player.Panels
+import eu.kanade.tachiyomi.ui.player.PlayerViewModel.ActiveSubtitleSyncUi
 import eu.kanade.tachiyomi.ui.player.PlayerViewModel.SubtitleCue
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.AudioDelayPanel
 import eu.kanade.tachiyomi.ui.player.controls.components.panels.SubtitleDelayPanel
@@ -63,6 +64,10 @@ fun PlayerPanels(
     subtitleListTiming: SubtitleListTiming,
     animeId: Long?,
     episodeId: Long?,
+    subtitleSyncRevision: Int,
+    activeSubtitleSync: ActiveSubtitleSyncUi?,
+    onOpenSubtitleSync: () -> Unit,
+    onCycleSubtitleSyncMode: () -> Unit,
     onSelectSubtitleListTrack: (SubtitleListTrack) -> Unit,
     onSelectSubtitleCue: (Int) -> Unit,
     onLookupSubtitleCueWord: (SubtitleLookupRequest) -> Unit,
@@ -107,6 +112,10 @@ fun PlayerPanels(
                 SubtitleDelayPanel(
                     animeId = animeId,
                     episodeId = episodeId,
+                    syncRevision = subtitleSyncRevision,
+                    activeSubtitleSync = activeSubtitleSync,
+                    onOpenSubtitleSync = onOpenSubtitleSync,
+                    onCycleSubtitleSyncMode = onCycleSubtitleSyncMode,
                     onDismissRequest = onDismissRequest,
                 )
             }
