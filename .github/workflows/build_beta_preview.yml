@@ -1,0 +1,83 @@
+name: Build Chimahon Beta Sync APK
+
+on:
+  push:
+    branches:
+      - beta/subtitle-audio-sync
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Test and Build Beta APK
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout branch
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          submodules: recursive
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          java-version-file: .github/.java-version
+          distribution: temurin
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: ./gradlew :app:testReleaseUnitTest
+
+      - name: Build preview Beta APK
+        run: ./gradlew assemblePreview
+
+      - name: Sign preview Beta APK
+        uses: r0adkll/sign-android-release@v1
+        with:
+          releaseDirectory: app/build/outputs/apk/preview
+          signingKeyBase64: ${{ secrets.SIGNING_KEY }}
+          alias: ${{ secrets.ALIAS }}
+          keyStorePassword: ${{ secrets.KEY_STORE_PASSWORD }}
+          keyPassword: ${{ secrets.KEY_PASSWORD }}
+        env:
+          BUILD_TOOLS_VERSION: '35.0.1'
+
+      - name: Prepare arm64-v8a Beta APK
+        run: |
+          APK=$(ls app/build/outputs/apk/preview/app-arm64-v8a-preview*-signed.apk | head -n 1)
+          cp "$APK" Chimahon-Beta-arm64-v8a.apk
+          ls -lh Chimahon-Beta-arm64-v8a.apk
+
+      - name: Publish Beta Pre-release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHORT_SHA="${GITHUB_SHA::7}"
+          TAG="beta-sync-${SHORT_SHA}"
+          NOTES="Private beta build for testing subtitle-to-subtitle and Silero VAD audio-only subtitle sync (upstream Chimahon base, installs side-by-side as Chimahon Beta)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" Chimahon-Beta-arm64-v8a.apk --clobber
+          else
+            gh release create "$TAG" Chimahon-Beta-arm64-v8a.apk \
+              --target "$GITHUB_SHA" \
+              --title "Chimahon Beta Sync (${SHORT_SHA})" \
+              --notes "$NOTES" \
+              --prerelease \
+              --latest=false
+          fi
+
+      - name: Upload Beta APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Chimahon-Beta-arm64-v8a-${{ github.sha }}
+          path: Chimahon-Beta-arm64-v8a.apk
+          retention-days: 30
