@@ -59,8 +59,8 @@ jobs:
           done
           git diff --exit-code
 
-      - name: Run SubtitleSyncAlignerTest & release unit tests
-        run: ./gradlew testReleaseUnitTest
+      - name: Run SubtitleSyncAlignerTest & app release unit tests
+        run: ./gradlew :app:testReleaseUnitTest
 
       - name: Build preview APK (app.chimahon.beta, installs side-by-side)
         run: ./gradlew assemblePreview
