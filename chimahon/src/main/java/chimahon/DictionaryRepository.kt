@@ -12,6 +12,7 @@ import chimahon.dictionary.resolveDictionaryDeinflections
 import chimahon.dictionary.touchDictionariesDir
 import chimahon.dictionary.writeDictionaryTypes
 import chimahon.diagnostics.LookupProfiler
+import chimahon.dictionary.ko.HachidoriKoreanDeinflector
 import chimahon.dictionary.ko.KoreanAnalyzerDeinflector
 import chimahon.dictionary.ko.KoreanParserMode
 import chimahon.ocr.effectiveSearchResolution
@@ -194,7 +195,15 @@ class DictionaryRepository(
                 }
                 if (candidates.isNotEmpty()) {
                     val substringResults = candidates.flatMap { (candidateText, deinflected) ->
-                        LookupProfiler.section(requestId, "jni.query") { HoshiDicts.query(activeSession, candidateText) }.map { termResult ->
+                        val entries = LookupProfiler.section(requestId, "jni.query") {
+                            HoshiDicts.query(activeSession, candidateText)
+                        }
+                        entries.mapNotNull { termResult ->
+                            if (deinflector === HachidoriKoreanDeinflector &&
+                                !HachidoriKoreanDeinflector.matchesRules(deinflected.conditionsOut, termResult.rules)
+                            ) {
+                                return@mapNotNull null
+                            }
                             chimahon.LookupResult(
                                 matched = substring,
                                 deinflected = candidateText,
@@ -235,7 +244,11 @@ class DictionaryRepository(
                 queryTerms = { candidate ->
                     LookupProfiler.section(requestId, "jni.query") { HoshiDicts.query(activeSession, candidate) }
                 },
-                preProcess = { deinflector.preProcess(it) },
+                preProcess = if (deinflector === HachidoriKoreanDeinflector) {
+                    HachidoriKoreanDeinflector::lemmaVariants
+                } else {
+                    deinflector::preProcess
+                },
                 maxResults = maxResults,
             )
             if (resolution.modified) {
@@ -295,6 +308,11 @@ class DictionaryRepository(
             if (effectiveLang == "ja" || genericDeinflector == null) {
                 HoshiDicts.matchLength(activeSession, query, scanLength)
             } else {
+                val koreanFilter = if (genericDeinflector === HachidoriKoreanDeinflector) {
+                    HachidoriKoreanDeinflector.MatchFilter { HoshiDicts.query(activeSession, it) }
+                } else {
+                    null
+                }
                 val maxCp = minOf(scanLength, query.codePointCount(0, query.length))
                 var endIdx = query.offsetByCodePoints(0, maxCp)
                 for (cpCount in maxCp downTo 1) {
@@ -302,9 +320,9 @@ class DictionaryRepository(
                     val seen = HashSet<String>()
                     for (preprocessed in genericDeinflector.preProcess(substring)) {
                         for (deinflected in genericDeinflector.deinflect(preprocessed, effectiveLang)) {
-                            if (seen.add(deinflected.text) && HoshiDicts.hasTerm(activeSession, deinflected.text)) {
-                                return@readLocked cpCount
-                            }
+                            if (!seen.add(deinflected.text) || !HoshiDicts.hasTerm(activeSession, deinflected.text)) continue
+                            if (koreanFilter != null && !koreanFilter.accepts(deinflected)) continue
+                            return@readLocked cpCount
                         }
                     }
                     if (cpCount > 1) {

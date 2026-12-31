@@ -39559,6 +39559,40 @@
       ]
     },
     {
+      "id": "patch-spaced-go-sipda",
+      "name": "-고/구 싶다 (spaced)",
+      "description": "Spaced desiderative auxiliary (-고 싶다 / -구 싶다 → -다).",
+      "source": "own",
+      "rules": [
+        {
+          "type": "suffix",
+          "inflected": "ㄱㅗ ㅅㅣㅍㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "adj",
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2
+        },
+        {
+          "type": "suffix",
+          "inflected": "ㄱㅜ ㅅㅣㅍㄷㅏ",
+          "deinflected": "ㄷㅏ",
+          "conditionsIn": [
+            "adj",
+            "v"
+          ],
+          "conditionsOut": [
+            "v"
+          ],
+          "stemMinLength": 2
+        }
+      ]
+    },
+    {
       "id": "patch-unspaced-adnominal-aux",
       "name": "-(으)ㄹ/는 + 의존명사 구문",
       "description": "Unspaced adnominal + bound noun constructions (-ㄹ 텐데/테니까, -ㄹ 수 있다/없다/밖에, -ㄹ 줄 알다/모르다/이야, -ㄹ 것/거 같다, -ㄹ 뻔하다/만하다, -는/ㄴ 척하다/체하다, -ㄹ지도, -ㄹ듯).",
@@ -40564,6 +40598,87 @@
           "conditionsOut": [
             "pron"
           ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㄴㅜㄱㅜㄴ",
+          "deinflected": "ㄴㅜㄱㅜ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "pron"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅓㄷㅣㄹ",
+          "deinflected": "ㅇㅓㄷㅣ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "pron"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅓㄷㅣㄴ",
+          "deinflected": "ㅇㅓㄷㅣ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "pron"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅏㅂㅓㅈㅣㄴ",
+          "deinflected": "ㅇㅏㅂㅓㅈㅣ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅓㅁㅁㅏㄴ",
+          "deinflected": "ㅇㅓㅁㅁㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅏㅃㅏㄴ",
+          "deinflected": "ㅇㅏㅃㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㅇㅑㄱㅣㄴ",
+          "deinflected": "ㅇㅣㅇㅑㄱㅣ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅈㅓㄴㅅㅣㅎㅗㅣㄴ",
+          "deinflected": "ㅈㅓㄴㅅㅣㅎㅗㅣ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅈㅓㄴㅅㅣㅎㅗㅣㄹ",
+          "deinflected": "ㅈㅓㄴㅅㅣㅎㅗㅣ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "n"
+          ]
         }
       ]
     },
@@ -40640,6 +40755,61 @@
         {
           "type": "wholeWord",
           "inflected": "ㅇㅣㅂㄴㅣㄷㅏ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "ida",
+            "particle"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㅇㅔㅇㅛ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "ida",
+            "particle"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅖㅇㅛ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "ida",
+            "particle"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㄹㅏㅅㅓ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "ida",
+            "particle"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㅇㅑ",
+          "deinflected": "ㅇㅣㄷㅏ",
+          "conditionsIn": [],
+          "conditionsOut": [
+            "v",
+            "ida",
+            "particle"
+          ]
+        },
+        {
+          "type": "wholeWord",
+          "inflected": "ㅇㅣㄹㅏㅁㅕㄴ",
           "deinflected": "ㅇㅣㄷㅏ",
           "conditionsIn": [],
           "conditionsOut": [

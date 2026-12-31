@@ -12,6 +12,7 @@ import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import java.text.Normalizer
+import java.util.StringTokenizer
 
 /**
  * Korean deinflector powered by the Hachidori Korean ruleset
@@ -31,7 +32,6 @@ object HachidoriKoreanDeinflector : Deinflector {
     private const val MAX_DEPTH = 10
 
     private class CompiledRule(
-        val inflected: String,
         val deinflected: String,
         val conditionsInMask: Int,
         val conditionsOutMask: Int,
@@ -39,11 +39,11 @@ object HachidoriKoreanDeinflector : Deinflector {
         val stemEndsWith: CharClassMatcher?,
         val stemNotEndsWith: CharClassMatcher?,
     ) {
-        fun matchesStem(stem: String): Boolean {
-            if (stemMinLength > 0 && stem.length < stemMinLength) return false
-            if (stemEndsWith != null && (stem.isEmpty() || !stemEndsWith.matches(stem.last()))) return false
-            if (stemNotEndsWith != null && stem.isNotEmpty() && stemNotEndsWith.matches(stem.last())) return false
-            return true
+        fun matchesStem(text: String, end: Int): Boolean {
+            if (end < stemMinLength) return false
+            if (end == 0) return stemEndsWith == null
+            val last = text[end - 1]
+            return stemEndsWith?.matches(last) != false && stemNotEndsWith?.matches(last) != true
         }
     }
 
@@ -55,6 +55,7 @@ object HachidoriKoreanDeinflector : Deinflector {
     private class Engine(
         val suffixRoot: SuffixTrieNode,
         val wholeWordRules: Map<String, List<CompiledRule>>,
+        val conditionBits: Map<String, Int>,
         val dictionaryFormMask: Int,
     ) {
         data class State(val text: String, val conditions: Int, val depth: Int)
@@ -86,13 +87,16 @@ object HachidoriKoreanDeinflector : Deinflector {
                 var node: SuffixTrieNode? = suffixRoot
                 var pos = current.text.length
                 while (node != null && queue.size < MAX_RESULTS) {
-                    for (rule in node.rules) {
-                        if (!conditionsMatch(current.conditions, rule.conditionsInMask)) continue
-                        val stem = current.text.substring(0, pos)
-                        if (!rule.matchesStem(stem)) continue
-                        val nextText = stem + rule.deinflected
-                        if (nextText.isEmpty()) continue
-                        if (enqueue(queue, seen, nextText, rule.conditionsOutMask, current.depth + 1)) break
+                    if (node.rules.isNotEmpty()) {
+                        var stem: String? = null
+                        for (rule in node.rules) {
+                            if (!conditionsMatch(current.conditions, rule.conditionsInMask)) continue
+                            if (!rule.matchesStem(current.text, pos)) continue
+                            if (stem == null) stem = current.text.substring(0, pos)
+                            val nextText = if (rule.deinflected.isEmpty()) stem else stem + rule.deinflected
+                            if (nextText.isEmpty()) continue
+                            if (enqueue(queue, seen, nextText, rule.conditionsOutMask, current.depth + 1)) break
+                        }
                     }
                     if (pos == 0) break
                     node = node.children[current.text[--pos]]
@@ -188,10 +192,44 @@ object HachidoriKoreanDeinflector : Deinflector {
 
     private val engine: Engine by lazy { loadEngine() }
 
+    /** Rules come from dictionaries, so an absent or unrecognized tag is inconclusive. */
+    internal fun matchesRules(conditions: Int, rules: String): Boolean {
+        if (conditions == 0 || rules.isEmpty()) return true
+        val eng = engine
+        val tokens = StringTokenizer(rules, " \t\n\r,")
+        var known = false
+        while (tokens.hasMoreTokens()) {
+            val tag = when (val token = tokens.nextToken()) {
+                "verb" -> "v"
+                "adjective" -> "adj"
+                "noun" -> "n"
+                "pn", "pronoun" -> "pron"
+                else -> token
+            }
+            val bit = eng.conditionBits[tag] ?: continue
+            if (bit and eng.dictionaryFormMask == 0) continue
+            if (bit and conditions != 0) return true
+            known = true
+        }
+        return !known
+    }
+
+    /** One per matchLength scan. Shorter prefixes can reach the same lemma with different conditions. */
+    internal class MatchFilter(private val query: (String) -> Array<TermResult>) {
+        private val rulesByText = HashMap<String, List<String>>()
+
+        /** The native existence probe has already succeeded. Only derived forms need an entry read. */
+        fun accepts(candidate: DeinflectionResult): Boolean {
+            if (candidate.conditionsOut == 0) return true
+            val rules = rulesByText.getOrPut(candidate.text) { query(candidate.text).map { it.rules } }
+            return rules.any { matchesRules(candidate.conditionsOut, it) }
+        }
+    }
+
     private fun loadEngine(): Engine {
         val stream = HachidoriKoreanDeinflector::class.java.classLoader
             ?.getResourceAsStream(RESOURCE_PATH)
-            ?: return Engine(SuffixTrieNode(), emptyMap(), 0)
+            ?: return Engine(SuffixTrieNode(), emptyMap(), emptyMap(), 0)
 
         val text = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
         val root = Json.parseToJsonElement(text).jsonObject
@@ -243,7 +281,6 @@ object HachidoriKoreanDeinflector : Deinflector {
                 val stemNotEndsWith = r["stemNotEndsWith"]?.jsonPrimitive?.contentOrNull
 
                 val compiled = CompiledRule(
-                    inflected = inflected,
                     deinflected = deinflected,
                     conditionsInMask = toMask(cIn),
                     conditionsOutMask = toMask(cOut),
@@ -266,28 +303,36 @@ object HachidoriKoreanDeinflector : Deinflector {
             }
         }
 
-        return Engine(suffixRoot, wholeWordMap, dictFormMask)
+        return Engine(suffixRoot, wholeWordMap, conditionBits, dictFormMask)
     }
 
-    override fun preProcess(text: String): List<String> {
-        // Matches hoshidicts `composeHangul` (NFC) + `disassembleHangul` (`keepInput: false`).
-        // Root input is always reassembled back as the first deinflection candidate.
-        return listOf(disassembleFull(text))
+    /** Dictionary-provided formOf references are looked up without running the rule engine. */
+    internal fun lemmaVariants(text: String): List<String> {
+        val jamo = disassembleFull(text)
+        return listOf(assembleFull(jamo), jamo)
     }
 
+    // Use the default identity preprocessor so splitting ㄳ or joining a trailing ㅋ
+    // cannot discard the original spelling before the exact lookup.
     override fun deinflect(
         text: String,
         languageCode: String,
     ): List<DeinflectionResult> {
-        val seen = HashSet<String>()
-        val results = ArrayList<DeinflectionResult>()
-        for (state in engine.deinflect(text)) {
+        if (text.isEmpty()) return emptyList()
+        val states = engine.deinflect(disassembleFull(text))
+        val candidates = LinkedHashMap<String, Int>(states.size + 1)
+        candidates[text] = 0
+        for (state in states) {
             val assembled = assembleFull(state.text)
-            if (seen.add(assembled)) {
-                results.add(DeinflectionResult(assembled, state.conditions))
+            val previous = candidates[assembled]
+            // Distinct paths can license different parts of speech. An exact match is unrestricted.
+            candidates[assembled] = when {
+                previous == null -> state.conditions
+                previous == 0 || state.conditions == 0 -> 0
+                else -> previous or state.conditions
             }
         }
-        return results
+        return candidates.map { (candidate, conditions) -> DeinflectionResult(candidate, conditions) }
     }
 
     override fun wrapResults(
@@ -296,7 +341,7 @@ object HachidoriKoreanDeinflector : Deinflector {
         terms: List<TermResult>,
     ): List<LookupResult> {
         val assembledCandidates = candidates.map { assembleFull(it) }
-        val allLookups = (assembledCandidates + candidates).distinct()
+        val allLookups = (candidates + assembledCandidates).distinct()
         val termsByText = terms.groupBy { it.expression }
         return allLookups.flatMap { candidate ->
             val termList = termsByText[candidate]
@@ -329,8 +374,13 @@ object HachidoriKoreanDeinflector : Deinflector {
     private val JONG_INDEX = JONG.withIndex().associate { (idx, s) -> s to idx }
 
     private val VOWEL_SPLIT = mapOf(
-        'ㅘ' to "ㅗㅏ", 'ㅙ' to "ㅗㅐ", 'ㅚ' to "ㅗㅣ",
-        'ㅝ' to "ㅜㅓ", 'ㅞ' to "ㅜㅔ", 'ㅟ' to "ㅜㅣ", 'ㅢ' to "ㅡㅣ",
+        'ㅘ' to "ㅗㅏ",
+        'ㅙ' to "ㅗㅐ",
+        'ㅚ' to "ㅗㅣ",
+        'ㅝ' to "ㅜㅓ",
+        'ㅞ' to "ㅜㅔ",
+        'ㅟ' to "ㅜㅣ",
+        'ㅢ' to "ㅡㅣ",
     )
     private val VOWEL_JOIN = VOWEL_SPLIT.entries.associate { (k, v) -> v to k }
 
