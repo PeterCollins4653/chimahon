@@ -35,6 +35,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.DropdownMenu
@@ -43,6 +44,7 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -77,6 +79,8 @@ import kotlin.math.roundToInt
 fun SubtitleDelayPanel(
     animeId: Long?,
     episodeId: Long?,
+    syncRevision: Int,
+    onOpenSubtitleSync: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -124,6 +128,16 @@ fun SubtitleDelayPanel(
         var lastSavedDelay by remember { mutableIntStateOf(delay) }
         var lastSavedSecondaryDelay by remember { mutableIntStateOf(secondaryDelay) }
         var lastSavedSpeed by remember { mutableFloatStateOf(speed) }
+        LaunchedEffect(syncRevision) {
+            if (syncRevision > 0) {
+                val updatedDelay = (MPVLib.getPropertyDouble("sub-delay") * 1000).roundToInt()
+                val updatedSecondaryDelay = (MPVLib.getPropertyDouble("secondary-sub-delay") * 1000).roundToInt()
+                delay = updatedDelay
+                secondaryDelay = updatedSecondaryDelay
+                lastSavedDelay = updatedDelay
+                lastSavedSecondaryDelay = updatedSecondaryDelay
+            }
+        }
         LaunchedEffect(delay, secondaryDelay, speed) {
             if (episodeId == null) return@LaunchedEffect
             delay(300)
@@ -184,6 +198,7 @@ fun SubtitleDelayPanel(
                 secondaryDelay = 0
                 speed = 1f
             },
+            onOpenSubtitleSync = onOpenSubtitleSync,
             onClose = onDismissRequest,
             modifier = Modifier.constrainAs(delayControlCard) {
                 linkTo(parent.top, parent.bottom, bias = 0.8f)
@@ -203,6 +218,7 @@ fun SubtitleDelayCard(
     onTypeChange: (SubtitleDelayType) -> Unit,
     onApply: () -> Unit,
     onReset: () -> Unit,
+    onOpenSubtitleSync: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -232,6 +248,24 @@ fun SubtitleDelayCard(
                 }
 
                 else -> {}
+            }
+            OutlinedButton(
+                onClick = onOpenSubtitleSync,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = MaterialTheme.padding.extraSmall),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(MaterialTheme.padding.extraSmall),
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Sync,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(stringResource(MR.strings.player_subtitle_sync_open_action))
+                }
             }
         },
         delayType = DelayType.Subtitle,

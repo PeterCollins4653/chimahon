@@ -91,22 +91,31 @@ import eu.kanade.tachiyomi.ui.youtube.YouTubeResolver
 import eu.kanade.tachiyomi.ui.youtube.allowsExternalSubtitleLookup
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
+import eu.kanade.tachiyomi.ui.player.utils.AlignSubtitlesOptions
+import eu.kanade.tachiyomi.ui.player.utils.AlignmentMode
+import eu.kanade.tachiyomi.ui.player.utils.ExtractedSubtitleTrack
 import eu.kanade.tachiyomi.ui.player.utils.JimakuApi
 import eu.kanade.tachiyomi.ui.player.utils.JimakuEntry
 import eu.kanade.tachiyomi.ui.player.utils.JimakuFile
 import eu.kanade.tachiyomi.ui.player.utils.JimakuMediaGuess
+import eu.kanade.tachiyomi.ui.player.utils.SubtitleAlignmentResult
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleListEmptyReason
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleListTiming
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleListTrack
 import eu.kanade.tachiyomi.ui.player.utils.SubtitleRegexFilterOptions
+import eu.kanade.tachiyomi.ui.player.utils.SubtitleTrackCueExtractor
+import eu.kanade.tachiyomi.ui.player.utils.TimingCue
 import eu.kanade.tachiyomi.ui.player.utils.TrackSelect
+import eu.kanade.tachiyomi.ui.player.utils.alignSubtitles
 import eu.kanade.tachiyomi.ui.player.utils.appendLiveSubtitleCue
 import eu.kanade.tachiyomi.ui.player.utils.computeCueSeekTargetSeconds
 import eu.kanade.tachiyomi.ui.player.utils.decodeSubtitleCues
 import eu.kanade.tachiyomi.ui.player.utils.findActiveSubtitleCueMatch
+import eu.kanade.tachiyomi.ui.player.utils.formatSignedOffsetMs
 import eu.kanade.tachiyomi.ui.player.utils.isImageSubtitleCodec
 import eu.kanade.tachiyomi.ui.player.utils.maxSubtitleCueDuration
 import eu.kanade.tachiyomi.ui.player.utils.prepareSubtitleCues
+import eu.kanade.tachiyomi.ui.player.utils.rewriteSubtitleTimings
 import eu.kanade.tachiyomi.ui.player.utils.subtitleRegexFilterOptions
 import eu.kanade.tachiyomi.ui.player.utils.displayName
 import eu.kanade.tachiyomi.ui.player.utils.guessJimakuMedia
@@ -132,6 +141,7 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.persistentSetOf
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.collections.immutable.toImmutableSet
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -268,6 +278,15 @@ class PlayerViewModel @JvmOverloads constructor(
     val selectedSubtitles = _selectedSubtitles.asStateFlow()
     private val _jimakuState = MutableStateFlow<JimakuState>(JimakuState.Idle)
     val jimakuState = _jimakuState.asStateFlow()
+    private val _subtitleSyncState = MutableStateFlow<SubtitleSyncState>(SubtitleSyncState.Idle)
+    val subtitleSyncState = _subtitleSyncState.asStateFlow()
+    private val _subtitleSyncRevision = MutableStateFlow(0)
+    val subtitleSyncRevision = _subtitleSyncRevision.asStateFlow()
+    private var subtitleSyncJob: Job? = null
+    private var pendingSyncTargetData: ExtractedSubtitleTrack? = null
+    private var pendingSyncTargetTrack: VideoTrack? = null
+    private var lastSubtitleSyncUndo: SubtitleSyncUndoSnapshot? = null
+    private val syncedTempFiles = mutableListOf<File>()
     private val _subtitlesVisible = MutableStateFlow(true)
     val subtitlesVisible = _subtitlesVisible.asStateFlow()
     private val _subtitleCues = MutableStateFlow<ImmutableList<SubtitleCue>>(persistentListOf())
@@ -545,6 +564,13 @@ class PlayerViewModel @JvmOverloads constructor(
             null
         }
     }
+    val getTrackFfIndex: (Int) -> Int? = {
+        if (it != -1) {
+            MPVLib.getPropertyInt("track-list/$it/ff-index")?.takeIf { idx -> idx >= 0 }
+        } else {
+            null
+        }
+    }
 
     private var trackLoadingJob: Job? = null
     fun loadTracks() {
@@ -568,6 +594,7 @@ class PlayerViewModel @JvmOverloads constructor(
                                 language = getTrackLanguage(i),
                                 externalFilename = getTrackExternalFilename(i),
                                 codec = getTrackCodec(i),
+                                ffIndex = getTrackFfIndex(i),
                             )
                             subTracks.add(track)
                         }
@@ -620,6 +647,42 @@ class PlayerViewModel @JvmOverloads constructor(
         val language: String?,
         val externalFilename: String? = null,
         val codec: String? = null,
+        val ffIndex: Int? = null,
+    )
+
+    sealed interface SubtitleSyncReference {
+        data class Track(val trackId: Int) : SubtitleSyncReference
+        data class LocalFile(val uri: Uri, val displayName: String) : SubtitleSyncReference
+    }
+
+    @Immutable
+    data class SubtitleSyncPreview(
+        val targetTrackId: Int,
+        val result: SubtitleAlignmentResult,
+        val canRewriteSplits: Boolean,
+    )
+
+    sealed interface SubtitleSyncState {
+        data object Idle : SubtitleSyncState
+        data class Open(
+            val targetTrackId: Int?,
+            val reference: SubtitleSyncReference?,
+            val mode: AlignmentMode = AlignmentMode.Auto,
+            val isWorking: Boolean = false,
+            val workingMessage: String? = null,
+            val preview: SubtitleSyncPreview? = null,
+            val appliedMessage: String? = null,
+            val canUndo: Boolean = false,
+            val errorMessage: String? = null,
+        ) : SubtitleSyncState
+    }
+
+    private data class SubtitleSyncUndoSnapshot(
+        val previousPrimarySid: Int,
+        val previousSecondarySid: Int,
+        val previousPrimaryDelayMs: Int,
+        val previousSecondaryDelayMs: Int,
+        val createdSyncedFilePath: String?,
     )
 
     private data class SubtitleLinesCacheKey(
@@ -734,6 +797,429 @@ class PlayerViewModel @JvmOverloads constructor(
             MPVLib.command(arrayOf("sub-add", path, "cached", name))
         }
         loadTracks()
+    }
+
+    private val subtitleTrackCueExtractor by lazy {
+        SubtitleTrackCueExtractor(
+            context = activity,
+            cacheDir = activity.cacheDir,
+            json = subtitleJson,
+            getVideo = { currentVideo.value },
+            getSource = { currentSource.value },
+            getSelectedSubtitles = { selectedSubtitles.value },
+            resolveContentUriForTrack = ::resolveContentUriForSubtitleTrack,
+        )
+    }
+
+    private fun resolveContentUriForSubtitleTrack(track: VideoTrack): Uri? {
+        val episodeId = currentSubtitleEpisodeId() ?: return null
+        val external = track.externalFilename
+        val targetKey = track.selectionKey()
+        val match = synchronized(addedTracksLock) {
+            val added = addedSubtitleTracksByEpisodeId[episodeId].orEmpty()
+            added.firstOrNull { it.isContentUri && external != null && it.path == external }
+                ?: added.firstOrNull { it.isContentUri && it.selectionKey() == targetKey }
+        } ?: return null
+        return runCatching { Uri.parse(match.uriString) }.getOrNull()
+    }
+
+    fun openSubtitleSyncDialog() {
+        val textTracks = subtitleTracks.value.filterNot { isImageSubtitleCodec(it.codec) }
+        val (primarySid, secondarySid) = selectedSubtitles.value
+        val defaultTargetId = when {
+            textTracks.any { it.id == primarySid } -> primarySid
+            textTracks.any { it.id == secondarySid } -> secondarySid
+            else -> textTracks.firstOrNull()?.id
+        }
+        val defaultRef = textTracks
+            .firstOrNull { it.id != defaultTargetId && it.id == secondarySid }
+            ?.let { SubtitleSyncReference.Track(it.id) }
+            ?: textTracks.firstOrNull { it.id != defaultTargetId }?.let { SubtitleSyncReference.Track(it.id) }
+
+        val existing = _subtitleSyncState.value as? SubtitleSyncState.Open
+        _subtitleSyncState.value = SubtitleSyncState.Open(
+            targetTrackId = existing?.targetTrackId?.takeIf { id -> textTracks.any { it.id == id } } ?: defaultTargetId,
+            reference = existing?.reference ?: defaultRef,
+            mode = existing?.mode ?: AlignmentMode.Auto,
+            canUndo = lastSubtitleSyncUndo != null,
+        )
+    }
+
+    fun dismissSubtitleSyncDialog() {
+        subtitleSyncJob?.cancel()
+        subtitleSyncJob = null
+        _subtitleSyncState.value = SubtitleSyncState.Idle
+    }
+
+    fun selectSubtitleSyncTarget(trackId: Int) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val adjustedRef = if (current.reference is SubtitleSyncReference.Track && current.reference.trackId == trackId) {
+            subtitleTracks.value
+                .filterNot { isImageSubtitleCodec(it.codec) }
+                .firstOrNull { it.id != trackId }
+                ?.let { SubtitleSyncReference.Track(it.id) }
+        } else {
+            current.reference
+        }
+        pendingSyncTargetData = null
+        pendingSyncTargetTrack = null
+        _subtitleSyncState.value = current.copy(
+            targetTrackId = trackId,
+            reference = adjustedRef,
+            preview = null,
+            appliedMessage = null,
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncReferenceTrack(trackId: Int) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        _subtitleSyncState.value = current.copy(
+            reference = SubtitleSyncReference.Track(trackId),
+            preview = null,
+            appliedMessage = null,
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncReferenceFile(uri: Uri) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val displayName = runCatching { uri.getFileName(activity) }.getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: uri.lastPathSegment
+            ?: "reference.srt"
+        _subtitleSyncState.value = current.copy(
+            reference = SubtitleSyncReference.LocalFile(uri = uri, displayName = displayName),
+            preview = null,
+            appliedMessage = null,
+            errorMessage = null,
+        )
+    }
+
+    fun selectSubtitleSyncMode(mode: AlignmentMode) {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        if (current.mode == mode) return
+        _subtitleSyncState.value = current.copy(
+            mode = mode,
+            preview = null,
+            appliedMessage = null,
+            errorMessage = null,
+        )
+    }
+
+    fun detectSubtitleSync() {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val targetId = current.targetTrackId ?: return
+        val targetTrack = subtitleTracks.value.firstOrNull { it.id == targetId } ?: return
+        val reference = current.reference ?: return
+
+        subtitleSyncJob?.cancel()
+        _subtitleSyncState.value = current.copy(
+            isWorking = true,
+            workingMessage = activity.stringResource(MR.strings.player_subtitle_sync_extracting),
+            preview = null,
+            appliedMessage = null,
+            errorMessage = null,
+        )
+
+        subtitleSyncJob = viewModelScope.launch {
+            try {
+                val targetExtracted = subtitleTrackCueExtractor.extractFromTrack(targetTrack)
+                if (targetExtracted == null || targetExtracted.cues.isEmpty()) {
+                    _subtitleSyncState.update { state ->
+                        (state as? SubtitleSyncState.Open)?.copy(
+                            isWorking = false,
+                            workingMessage = null,
+                            errorMessage = activity.stringResource(MR.strings.player_subtitle_sync_target_read_error),
+                        ) ?: state
+                    }
+                    return@launch
+                }
+
+                val refExtracted = when (reference) {
+                    is SubtitleSyncReference.Track -> {
+                        val refTrack = subtitleTracks.value.firstOrNull { it.id == reference.trackId }
+                        if (refTrack == null) {
+                            null
+                        } else {
+                            subtitleTrackCueExtractor.extractFromTrack(refTrack)?.let { extracted ->
+                                val refDelayMs = currentDelayMsForTrack(refTrack.id)
+                                if (refDelayMs != 0L) {
+                                    extracted.copy(
+                                        cues = extracted.cues.map { cue ->
+                                            val start = (cue.startMs + refDelayMs).coerceAtLeast(0L)
+                                            val end = (cue.endMs + refDelayMs).coerceAtLeast(start)
+                                            TimingCue(startMs = start, endMs = end)
+                                        },
+                                    )
+                                } else {
+                                    extracted
+                                }
+                            }
+                        }
+                    }
+                    is SubtitleSyncReference.LocalFile -> subtitleTrackCueExtractor.extractFromUri(reference.uri)
+                }
+
+                if (refExtracted == null || refExtracted.cues.isEmpty()) {
+                    _subtitleSyncState.update { state ->
+                        (state as? SubtitleSyncState.Open)?.copy(
+                            isWorking = false,
+                            workingMessage = null,
+                            errorMessage = activity.stringResource(MR.strings.player_subtitle_sync_ref_read_error),
+                        ) ?: state
+                    }
+                    return@launch
+                }
+
+                _subtitleSyncState.update { state ->
+                    (state as? SubtitleSyncState.Open)?.copy(
+                        workingMessage = activity.stringResource(MR.strings.player_subtitle_sync_aligning),
+                    ) ?: state
+                }
+
+                val alignmentResult = withContext(Dispatchers.Default) {
+                    alignSubtitles(
+                        primary = targetExtracted.cues,
+                        reference = refExtracted.cues,
+                        options = AlignSubtitlesOptions(mode = current.mode),
+                    )
+                }
+
+                pendingSyncTargetData = targetExtracted
+                pendingSyncTargetTrack = targetTrack
+
+                _subtitleSyncState.update { state ->
+                    (state as? SubtitleSyncState.Open)?.copy(
+                        isWorking = false,
+                        workingMessage = null,
+                        preview = SubtitleSyncPreview(
+                            targetTrackId = targetTrack.id,
+                            result = alignmentResult,
+                            canRewriteSplits = !targetExtracted.rawText.isNullOrBlank(),
+                        ),
+                        errorMessage = null,
+                    ) ?: state
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                logcat(LogPriority.ERROR, e) { "Subtitle sync detection failed" }
+                _subtitleSyncState.update { state ->
+                    (state as? SubtitleSyncState.Open)?.copy(
+                        isWorking = false,
+                        workingMessage = null,
+                        errorMessage = e.message ?: activity.stringResource(MR.strings.player_subtitle_sync_failed),
+                    ) ?: state
+                }
+            }
+        }
+    }
+
+    fun applySubtitleSync() {
+        val current = _subtitleSyncState.value as? SubtitleSyncState.Open ?: return
+        val preview = current.preview ?: return
+        val result = preview.result
+        if (result.confidence <= 0.0 || result.segments.isEmpty()) return
+
+        val (currentPrimarySid, currentSecondarySid) = selectedSubtitles.value
+        val previousPrimaryDelayMs = ((MPVLib.getPropertyDouble("sub-delay") ?: 0.0) * 1000.0).toInt()
+        val previousSecondaryDelayMs = ((MPVLib.getPropertyDouble("secondary-sub-delay") ?: 0.0) * 1000.0).toInt()
+
+        val targetId = preview.targetTrackId
+        val applyToSecondary = targetId == currentSecondarySid && targetId != currentPrimarySid
+        val episodeId = currentSubtitleEpisodeId()
+        val animeId = currentAnime.value?.id
+
+        if (result.usedSplits && preview.canRewriteSplits) {
+            val targetData = pendingSyncTargetData ?: return
+            val targetTrack = pendingSyncTargetTrack
+            val rawText = targetData.rawText ?: return
+
+            viewModelScope.launch {
+                val syncedFile = withIOContext {
+                    val dir = File(activity.cacheDir, SubtitleTrackCueExtractor.SYNC_TEMP_DIR).apply { mkdirs() }
+                    val ext = targetData.format.extension
+                    val file = File(dir, "synced_${System.currentTimeMillis()}.$ext")
+                    val rewritten = rewriteSubtitleTimings(rawText, result.segments, extensionHint = ext)
+                    file.writeText(rewritten, Charsets.UTF_8)
+                    file
+                }
+
+                syncedTempFiles.add(syncedFile)
+                lastSubtitleSyncUndo = SubtitleSyncUndoSnapshot(
+                    previousPrimarySid = currentPrimarySid,
+                    previousSecondarySid = currentSecondarySid,
+                    previousPrimaryDelayMs = previousPrimaryDelayMs,
+                    previousSecondaryDelayMs = previousSecondaryDelayMs,
+                    createdSyncedFilePath = syncedFile.absolutePath,
+                )
+
+                val baseName = (
+                    targetTrack?.name?.takeIf { it.isNotBlank() }
+                        ?: targetTrack?.language?.takeIf { it.isNotBlank() }
+                        ?: "Track #$targetId"
+                    ).removeSuffix(" (Synced)")
+                val syncedTitle = "$baseName (Synced)"
+
+                if (applyToSecondary) {
+                    MPVLib.setPropertyDouble("secondary-sub-delay", 0.0)
+                    if (episodeId != null) {
+                        subtitlePreferences.subtitlesSecondaryDelayForEpisode(episodeId, animeId).set(0)
+                    }
+                    MPVLib.command(arrayOf("sub-add", syncedFile.absolutePath, "auto", syncedTitle))
+                    findTrackIdByExternalPath(syncedFile.absolutePath)?.let { newId ->
+                        activity.player.secondarySid = newId
+                        _selectedSubtitles.update { Pair(it.first, newId) }
+                    }
+                } else {
+                    MPVLib.setPropertyDouble("sub-delay", 0.0)
+                    if (episodeId != null) {
+                        subtitlePreferences.subtitlesDelayForEpisode(episodeId, animeId).set(0)
+                    }
+                    MPVLib.command(arrayOf("sub-add", syncedFile.absolutePath, "select", syncedTitle))
+                    findTrackIdByExternalPath(syncedFile.absolutePath)?.let { newId ->
+                        activity.player.sid = newId
+                        _selectedSubtitles.update { Pair(newId, it.second) }
+                    }
+                }
+
+                loadTracks()
+                refreshSubtitleCues()
+                _subtitleSyncRevision.update { it + 1 }
+
+                val summary = activity.stringResource(
+                    MR.strings.player_subtitle_sync_applied_splits,
+                    result.segments.size,
+                )
+                playerUpdate.update { PlayerUpdates.ShowText(summary) }
+                _subtitleSyncState.update { state ->
+                    (state as? SubtitleSyncState.Open)?.copy(
+                        appliedMessage = summary,
+                        canUndo = true,
+                    ) ?: state
+                }
+            }
+        } else {
+            lastSubtitleSyncUndo = SubtitleSyncUndoSnapshot(
+                previousPrimarySid = currentPrimarySid,
+                previousSecondarySid = currentSecondarySid,
+                previousPrimaryDelayMs = previousPrimaryDelayMs,
+                previousSecondaryDelayMs = previousSecondaryDelayMs,
+                createdSyncedFilePath = null,
+            )
+
+            // Ensure target track is selected so delay applies to the expected track
+            if (!applyToSecondary && targetId != currentPrimarySid) {
+                activity.player.sid = targetId
+                _selectedSubtitles.update { Pair(targetId, if (it.second == targetId) -1 else it.second) }
+            }
+
+            val delayMs = result.offsetMs.toInt()
+            val delaySec = delayMs / 1000.0
+            if (applyToSecondary) {
+                MPVLib.setPropertyDouble("secondary-sub-delay", delaySec)
+                if (episodeId != null) {
+                    subtitlePreferences.subtitlesSecondaryDelayForEpisode(episodeId, animeId).set(delayMs)
+                }
+            } else {
+                MPVLib.setPropertyDouble("sub-delay", delaySec)
+                if (episodeId != null) {
+                    subtitlePreferences.subtitlesDelayForEpisode(episodeId, animeId).set(delayMs)
+                }
+            }
+
+            refreshSubtitleCues()
+            _subtitleSyncRevision.update { it + 1 }
+
+            val summary = activity.stringResource(
+                MR.strings.player_subtitle_sync_applied_offset,
+                formatSignedOffsetMs(result.offsetMs),
+            )
+            playerUpdate.update { PlayerUpdates.ShowText(summary) }
+            _subtitleSyncState.update { state ->
+                (state as? SubtitleSyncState.Open)?.copy(
+                    appliedMessage = summary,
+                    canUndo = true,
+                ) ?: state
+            }
+        }
+    }
+
+    fun undoSubtitleSync() {
+        val snapshot = lastSubtitleSyncUndo ?: return
+        lastSubtitleSyncUndo = null
+
+        val episodeId = currentSubtitleEpisodeId()
+        val animeId = currentAnime.value?.id
+
+        MPVLib.setPropertyDouble("sub-delay", snapshot.previousPrimaryDelayMs / 1000.0)
+        MPVLib.setPropertyDouble("secondary-sub-delay", snapshot.previousSecondaryDelayMs / 1000.0)
+        if (episodeId != null) {
+            subtitlePreferences.subtitlesDelayForEpisode(episodeId, animeId).set(snapshot.previousPrimaryDelayMs)
+            subtitlePreferences.subtitlesSecondaryDelayForEpisode(episodeId, animeId).set(snapshot.previousSecondaryDelayMs)
+        }
+
+        activity.player.sid = snapshot.previousPrimarySid
+        activity.player.secondarySid = snapshot.previousSecondarySid
+        _selectedSubtitles.update { Pair(snapshot.previousPrimarySid, snapshot.previousSecondarySid) }
+
+        snapshot.createdSyncedFilePath?.let { createdPath ->
+            findTrackIdByExternalPath(createdPath)?.let { syncedId ->
+                runCatching { MPVLib.command(arrayOf("sub-remove", syncedId.toString())) }
+            }
+            File(createdPath).delete()
+            syncedTempFiles.removeAll { it.absolutePath == createdPath }
+        }
+
+        loadTracks()
+        refreshSubtitleCues()
+        _subtitleSyncRevision.update { it + 1 }
+
+        val restoredText = activity.stringResource(MR.strings.player_subtitle_sync_restored)
+        playerUpdate.update { PlayerUpdates.ShowText(restoredText) }
+        _subtitleSyncState.update { state ->
+            (state as? SubtitleSyncState.Open)?.copy(
+                appliedMessage = null,
+                canUndo = false,
+            ) ?: state
+        }
+    }
+
+    private fun currentDelayMsForTrack(trackId: Int): Long {
+        val (primarySid, secondarySid) = selectedSubtitles.value
+        val seconds = when (trackId) {
+            primarySid -> runCatching { MPVLib.getPropertyDouble("sub-delay") }.getOrNull()
+            secondarySid -> runCatching { MPVLib.getPropertyDouble("secondary-sub-delay") }.getOrNull()
+            else -> null
+        } ?: return 0L
+        return if (seconds.isFinite()) (seconds * 1000.0).toLong() else 0L
+    }
+
+    private fun findTrackIdByExternalPath(path: String): Int? {
+        val tracksCount = runCatching { MPVLib.getPropertyInt("track-list/count") }.getOrNull() ?: return null
+        for (i in 0 until tracksCount) {
+            if (MPVLib.getPropertyString("track-list/$i/type") != "sub") continue
+            val external = MPVLib.getPropertyString("track-list/$i/external-filename")
+            if (external == path) {
+                return MPVLib.getPropertyInt("track-list/$i/id")
+            }
+        }
+        return null
+    }
+
+    private fun resetSubtitleSyncSession() {
+        subtitleSyncJob?.cancel()
+        subtitleSyncJob = null
+        pendingSyncTargetData = null
+        pendingSyncTargetTrack = null
+        lastSubtitleSyncUndo = null
+        _subtitleSyncState.value = SubtitleSyncState.Idle
+        syncedTempFiles.forEach { runCatching { it.delete() } }
+        syncedTempFiles.clear()
+        runCatching {
+            File(activity.cacheDir, SubtitleTrackCueExtractor.SYNC_TEMP_DIR).listFiles()?.forEach { it.delete() }
+        }
     }
 
     fun dismissJimakuDialog() {
@@ -1842,6 +2328,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     override fun onCleared() {
+        resetSubtitleSyncSession()
         flushAnimeWatchStats()
         if (currentEpisode.value != null) {
             saveWatchingProgress(currentEpisode.value!!)
@@ -2902,6 +3389,7 @@ class PlayerViewModel @JvmOverloads constructor(
         currentHosterList = hosters
 
         if (!hosters.isNullOrEmpty()) {
+            resetSubtitleSyncSession()
             _currentEpisode.update { _ -> chosenEpisode }
             updateEpisode(chosenEpisode)
             applySubtitleDelayForAnime(anime.id)

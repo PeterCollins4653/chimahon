@@ -63,6 +63,8 @@ fun PlayerPanels(
     subtitleListTiming: SubtitleListTiming,
     animeId: Long?,
     episodeId: Long?,
+    subtitleSyncRevision: Int,
+    onOpenSubtitleSync: () -> Unit,
     onSelectSubtitleListTrack: (SubtitleListTrack) -> Unit,
     onSelectSubtitleCue: (Int) -> Unit,
     onLookupSubtitleCueWord: (SubtitleLookupRequest) -> Unit,
@@ -107,6 +109,8 @@ fun PlayerPanels(
                 SubtitleDelayPanel(
                     animeId = animeId,
                     episodeId = episodeId,
+                    syncRevision = subtitleSyncRevision,
+                    onOpenSubtitleSync = onOpenSubtitleSync,
                     onDismissRequest = onDismissRequest,
                 )
             }

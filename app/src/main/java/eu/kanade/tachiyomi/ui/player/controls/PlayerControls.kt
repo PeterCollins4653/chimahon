@@ -81,6 +81,7 @@ import eu.kanade.tachiyomi.ui.player.controls.components.ControlsButton
 import eu.kanade.tachiyomi.ui.player.controls.components.SeekbarWithTimers
 import eu.kanade.tachiyomi.ui.player.controls.components.TextPlayerUpdate
 import eu.kanade.tachiyomi.ui.player.controls.components.VolumeSlider
+import eu.kanade.tachiyomi.ui.player.controls.components.dialogs.SubtitleSyncDialog
 import eu.kanade.tachiyomi.ui.player.controls.components.sheets.toFixed
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.GesturePreferences
@@ -141,6 +142,8 @@ fun PlayerControls(
     val subtitleListTiming by viewModel.subtitleListTiming.collectAsState()
     val subtitles by viewModel.subtitleTracks.collectAsState()
     val selectedSubtitles by viewModel.selectedSubtitles.collectAsState()
+    val subtitleSyncState by viewModel.subtitleSyncState.collectAsState()
+    val subtitleSyncRevision by viewModel.subtitleSyncRevision.collectAsState()
     val isCasting by viewModel.isCasting.collectAsState()
     val panel by viewModel.panelShown.collectAsState()
 
@@ -728,6 +731,7 @@ fun PlayerControls(
             onSelectJimakuFile = viewModel::downloadJimakuSubtitle,
             onDismissJimaku = viewModel::dismissJimakuDialog,
             onUpdateJimakuTitle = viewModel::updateJimakuTitle,
+            onOpenSubtitleSync = viewModel::openSubtitleSyncDialog,
             audioTracks = audioTracks.toImmutableList(),
             selectedAudio = selectedAudio,
             onAddAudio = viewModel::addAudio,
@@ -784,6 +788,8 @@ fun PlayerControls(
             subtitleListTiming = subtitleListTiming,
             animeId = anime?.id,
             episodeId = currentEpisode?.id,
+            subtitleSyncRevision = subtitleSyncRevision,
+            onOpenSubtitleSync = viewModel::openSubtitleSyncDialog,
             onSelectSubtitleListTrack = viewModel::setSubtitleListTrack,
             onSelectSubtitleCue = viewModel::selectSubtitleCue,
             onLookupSubtitleCueWord = openSubtitleListLookup,
@@ -808,6 +814,19 @@ fun PlayerControls(
                 activity.changeEpisode(it)
             },
             onDismissRequest = { viewModel.showDialog(Dialogs.None) },
+        )
+
+        SubtitleSyncDialog(
+            state = subtitleSyncState,
+            tracks = subtitles.toImmutableList(),
+            onSelectTargetTrack = viewModel::selectSubtitleSyncTarget,
+            onSelectReferenceTrack = viewModel::selectSubtitleSyncReferenceTrack,
+            onSelectReferenceFile = viewModel::selectSubtitleSyncReferenceFile,
+            onSelectMode = viewModel::selectSubtitleSyncMode,
+            onDetect = viewModel::detectSubtitleSync,
+            onApply = viewModel::applySubtitleSync,
+            onUndo = viewModel::undoSubtitleSync,
+            onDismissRequest = viewModel::dismissSubtitleSyncDialog,
         )
 
         if (subtitleLookupRequest != null && panel != Panels.None) {

@@ -60,6 +60,7 @@ fun PlayerSheets(
     onSelectJimakuFile: (JimakuFile) -> Unit,
     onDismissJimaku: () -> Unit,
     onUpdateJimakuTitle: (String) -> Unit,
+    onOpenSubtitleSync: () -> Unit,
 
     // audio sheet
     audioTracks: ImmutableList<VideoTrack>,
@@ -134,6 +135,7 @@ fun PlayerSheets(
                 onOpenSubtitleSettings = { onOpenPanel(Panels.SubtitleSettings) },
                 onOpenSubtitleDelay = { onOpenPanel(Panels.SubtitleDelay) },
                 onOpenSubtitleRegex = { onOpenPanel(Panels.SubtitleRegex) },
+                onOpenSubtitleSync = onOpenSubtitleSync,
                 onDismissRequest = onDismissRequest,
             )
         }

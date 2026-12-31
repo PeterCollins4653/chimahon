@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.MoreTime
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Subtitles
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.Code
@@ -93,6 +94,7 @@ fun SubtitlesSheet(
     onOpenSubtitleSettings: () -> Unit,
     onOpenSubtitleDelay: () -> Unit,
     onOpenSubtitleRegex: () -> Unit,
+    onOpenSubtitleSync: () -> Unit,
     onDismissRequest: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -137,6 +139,12 @@ fun SubtitlesSheet(
             AddTrackRow(
                 title = stringResource(MR.strings.player_sheets_add_ext_sub),
                 onClick = onAddSubtitle,
+            )
+            JimakuActionRow(
+                icon = Icons.Default.Sync,
+                title = stringResource(MR.strings.player_subtitle_sync_title),
+                subtitle = stringResource(MR.strings.player_subtitle_sync_sheet_subtitle),
+                onClick = onOpenSubtitleSync,
             )
             JimakuActionRow(
                 icon = Icons.Default.Search,
