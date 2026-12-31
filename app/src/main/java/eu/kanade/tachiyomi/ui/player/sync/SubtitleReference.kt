@@ -3,6 +3,8 @@ package eu.kanade.tachiyomi.ui.player.sync
 import eu.kanade.tachiyomi.ui.player.utils.isImageSubtitleCodec
 import java.io.File
 import java.net.URI
+import java.util.Locale
+import kotlin.math.abs
 
 internal data class SyncTrack(
     val id: Int,
@@ -67,14 +69,65 @@ internal fun String.localPath(): String? = when {
     else -> null
 }
 
-internal fun subtitleExtractionArgs(
+internal data class AudioTrack(
+    val id: Int,
+    val filename: String? = null,
+    val external: Boolean = filename != null,
+    val ffIndex: Int? = null,
+)
+
+internal data class AudioSource(val input: String, val map: String)
+
+internal fun selectedAudioSource(
+    tracks: List<AudioTrack>,
+    selectedAid: Int?,
+    videoInput: String?,
+): AudioSource? {
+    var ordinal = 0
+    var fallback: AudioSource? = null
+    for (track in tracks) {
+        val source = if (track.external) {
+            track.filename?.let { AudioSource(it, "0:a:0") }
+        } else {
+            val map = track.ffIndex?.takeIf { it >= 0 }?.let { "0:$it" } ?: "0:a:$ordinal"
+            ordinal++
+            videoInput?.let { AudioSource(it, map) }
+        }
+        if (source != null) {
+            if (track.id == selectedAid) return source
+            if (fallback == null) fallback = source
+        }
+    }
+    return fallback ?: videoInput?.let { AudioSource(it, "0:a:0") }
+}
+
+internal fun audioProbeStartsSeconds(positionSec: Double, durationSec: Double, windowSec: Int = 90): List<Double> {
+    val maxStart = if (durationSec > windowSec) durationSec - windowSec else 0.0
+    val clampedPos = positionSec.takeIf { it.isFinite() && it >= 0.0 } ?: 0.0
+    val primary = if (durationSec > 0.0) {
+        (clampedPos - windowSec / 2.0).coerceIn(0.0, maxStart)
+    } else {
+        (clampedPos - windowSec / 2.0).coerceAtLeast(0.0)
+    }
+    val secondary = when {
+        durationSec <= 0.0 -> primary + 120.0
+        primary + 120.0 <= maxStart -> primary + 120.0
+        primary - 120.0 >= 0.0 -> primary - 120.0
+        else -> null
+    }
+    return if (secondary != null && abs(secondary - primary) >= 30.0) {
+        listOf(primary, secondary)
+    } else {
+        listOf(primary)
+    }
+}
+
+private fun MutableList<String>.addInputArgs(
     input: String,
-    map: String,
-    output: String,
     headers: List<Pair<String, String>>,
     forceMpegTs: Boolean,
     caFile: String?,
-): Array<String> = buildList {
+) {
     addAll(listOf("-nostdin", "-loglevel", "error"))
     if (input.isWebUrl()) {
         addAll(listOf("-rw_timeout", "15000000", "-protocol_whitelist", "http,https,tcp,tls,crypto,data"))
@@ -94,6 +147,35 @@ internal fun subtitleExtractionArgs(
         }
         if (forceMpegTs) addAll(listOf("-force_mpegts", "1"))
     }
+}
+
+internal fun subtitleExtractionArgs(
+    input: String,
+    map: String,
+    output: String,
+    headers: List<Pair<String, String>>,
+    forceMpegTs: Boolean,
+    caFile: String?,
+): Array<String> = buildList {
+    addInputArgs(input, headers, forceMpegTs, caFile)
     addAll(listOf("-i", input, "-map", map, "-vn", "-an", "-dn"))
     addAll(listOf("-c:s", "srt", "-f", "srt", "-fs", "4194304", "-y", output))
+}.toTypedArray()
+
+internal fun audioExtractionArgs(
+    input: String,
+    map: String,
+    startSeconds: Double,
+    durationSeconds: Int,
+    output: String,
+    headers: List<Pair<String, String>>,
+    forceMpegTs: Boolean,
+    caFile: String?,
+): Array<String> = buildList {
+    addInputArgs(input, headers, forceMpegTs, caFile)
+    if (startSeconds > 0.0) {
+        addAll(listOf("-ss", String.format(Locale.ROOT, "%.3f", startSeconds)))
+    }
+    addAll(listOf("-t", durationSeconds.toString(), "-i", input, "-map", map, "-vn", "-sn", "-dn"))
+    addAll(listOf("-ac", "1", "-ar", SileroVad.SAMPLE_RATE.toString(), "-f", "s16le", "-fs", "6291456", "-y", output))
 }.toTypedArray()

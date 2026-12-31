@@ -193,6 +193,7 @@ import eu.kanade.tachiyomi.ui.player.settings.AudioChannels
 import eu.kanade.tachiyomi.ui.player.settings.AudioPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.player.sync.SubtitleAutoSync
+import eu.kanade.tachiyomi.ui.player.sync.SubtitleSyncMode
 import eu.kanade.tachiyomi.ui.player.utils.AniSkipApi
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils
 import eu.kanade.tachiyomi.ui.player.utils.ChapterUtils.Companion.getStringRes
@@ -2691,9 +2692,10 @@ fun DesktopPlayerScreen(
                 }
             },
             subtitleSyncRunning = subtitleSyncRunning,
-            onAutoSyncSubtitle = {
+            hasSubtitleSyncReference = { mpvInitialized && subtitleSync.hasReference(subtitleListTrack, activeVideo) },
+            onAutoSyncSubtitle = { mode ->
                 if (mpvInitialized) {
-                    subtitleSync.start(subtitleListTrack, activeVideo, currentPlayback?.headers.orEmpty())
+                    subtitleSync.start(subtitleListTrack, activeVideo, currentPlayback?.headers.orEmpty(), mode = mode)
                 }
             },
             onSyncSubtitleCue = { idx ->

@@ -31,7 +31,15 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.core.common.i18n.stringResource
 import tachiyomi.i18n.MR
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentHashMap
+
+enum class SubtitleSyncMode {
+    Auto,
+    Subtitles,
+    Audio,
+}
 
 /** One cancellable job per player. Only the player thread reads or changes mpv state. */
 internal class SubtitleAutoSync(private val context: Context, private val scope: CoroutineScope) {
@@ -52,11 +60,20 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
         copies.clear()
     }
 
+    fun hasReference(slot: SubtitleListTrack, video: Video?): Boolean {
+        val sid = if (slot == SubtitleListTrack.Primary) "sid" else "secondary-sid"
+        val all = tracks()
+        val selected = MPVLib.getPropertyString(sid)?.toIntOrNull()
+        val target = all.find { it.id == selected } ?: return false
+        return subtitleReferences(all, video?.subtitleTracks.orEmpty().map { it.url to it.lang }, target).isNotEmpty()
+    }
+
     fun start(
         slot: SubtitleListTrack,
         video: Video?,
         fallbackHeaders: List<Pair<String, String>>,
         jimakuPath: String? = null,
+        mode: SubtitleSyncMode = SubtitleSyncMode.Auto,
     ) {
         if (busy.value) {
             if (jimakuPath == null) job?.cancel()
@@ -66,9 +83,11 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
         job = scope.launch {
             try {
                 val message = withTimeoutOrNull(180_000) {
-                    sync(slot, video, fallbackHeaders, jimakuPath)
+                    sync(slot, video, fallbackHeaders, jimakuPath, mode)
                 } ?: MR.strings.player_subtitle_sync_failed
-                if (jimakuPath == null || message == MR.strings.player_subtitle_sync_done) context.toast(message)
+                val succeeded = message == MR.strings.player_subtitle_sync_done ||
+                    message == MR.strings.player_subtitle_sync_audio_done
+                if (jimakuPath == null || succeeded) context.toast(message)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -102,11 +121,29 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
         }
     }
 
+    private fun audioTracks(): List<AudioTrack> = buildList {
+        for (index in 0 until (MPVLib.getPropertyInt("track-list/count") ?: 0)) {
+            val base = "track-list/$index"
+            fun text(key: String) = MPVLib.getPropertyString("$base/$key")?.takeIf { it.isNotBlank() }
+            if (text("type") != "audio") continue
+            val filename = text("external-filename")
+            add(
+                AudioTrack(
+                    id = MPVLib.getPropertyInt("$base/id") ?: continue,
+                    filename = filename,
+                    external = filename != null || MPVLib.getPropertyBoolean("$base/external") == true,
+                    ffIndex = MPVLib.getPropertyInt("$base/ff-index"),
+                ),
+            )
+        }
+    }
+
     private suspend fun sync(
         slot: SubtitleListTrack,
         video: Video?,
         fallbackHeaders: List<Pair<String, String>>,
         jimakuPath: String?,
+        mode: SubtitleSyncMode,
     ): StringResource {
         val primary = slot == SubtitleListTrack.Primary
         val sid = if (primary) "sid" else "secondary-sid"
@@ -121,7 +158,7 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
             return MR.strings.player_subtitle_sync_external
         }
         val references = subtitleReferences(all, video?.subtitleTracks.orEmpty().map { it.url to it.lang }, target)
-        if (references.isEmpty()) return MR.strings.player_subtitle_sync_missing
+        if (mode == SubtitleSyncMode.Subtitles && references.isEmpty()) return MR.strings.player_subtitle_sync_missing
         val originalDelay = MPVLib.getPropertyDouble(delayKey)
         val speed = MPVLib.getPropertyDouble("sub-speed")
         fun stillCurrent() = MPVLib.getPropertyString("path") == path &&
@@ -130,6 +167,15 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
             tracks().any { it.id == target.id && it.filename == filename }
 
         val videoInput = selectFfmpegRawInput(path, video?.videoUrl)
+        val audioSource = selectedAudioSource(
+            audioTracks(),
+            MPVLib.getPropertyString("aid")?.toIntOrNull(),
+            videoInput,
+        )
+        if (mode == SubtitleSyncMode.Audio && audioSource == null) return MR.strings.player_subtitle_sync_no_audio
+        val positionSec = MPVLib.getPropertyDouble("time-pos") ?: 0.0
+        val durationSec = MPVLib.getPropertyDouble("duration") ?: 0.0
+
         val extractor = SubtitleExtractor(
             context,
             videoInput,
@@ -148,34 +194,58 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
         // Try already decoded cues first. In particular, dual-subtitle users shouldn't have
         // to stream the movie a second time when the other track is fully loaded.
         val otherSid = MPVLib.getPropertyString(if (primary) "secondary-sid" else "sid")?.toIntOrNull()
-        val raw = if (references.any { it.track.id == otherSid }) {
+        val raw = if (mode != SubtitleSyncMode.Audio && references.any { it.track.id == otherSid }) {
             MPVLib.getPropertyString(if (primary) "secondary-sub-lines" else "sub-lines")
         } else {
             null
         }
+        var usedAudio = false
         val alignment = withContext(Dispatchers.IO) {
             val coroutine = currentCoroutineContext()
-            fun match(cues: List<CueTime>) = SubtitleAligner.align(document.cues, cues) { coroutine.ensureActive() }
-            if (!raw.isNullOrBlank()) {
-                val times = decodeSubtitleCues(raw, Json { ignoreUnknownKeys = true }).mapNotNull { cue ->
-                    val end = cue.endPositionSeconds ?: return@mapNotNull null
-                    CueTime((cue.positionSeconds * 1000).toLong(), (end * 1000).toLong())
+            if (mode != SubtitleSyncMode.Audio && references.isNotEmpty()) {
+                fun match(cues: List<CueTime>) = SubtitleAligner.align(document.cues, cues) { coroutine.ensureActive() }
+                if (!raw.isNullOrBlank()) {
+                    val times = decodeSubtitleCues(raw, Json { ignoreUnknownKeys = true }).mapNotNull { cue ->
+                        val end = cue.endPositionSeconds ?: return@mapNotNull null
+                        CueTime((cue.positionSeconds * 1000).toLong(), (end * 1000).toLong())
+                    }
+                    match(times)?.let { return@withContext it }
                 }
-                match(times)?.let { return@withContext it }
+                // At most one pass over a potentially very large remote video.
+                var scannedVideo = false
+                for (reference in references.take(3)) {
+                    val input = reference.track.filename ?: videoInput ?: continue
+                    if (!reference.track.external && input.isWebUrl()) {
+                        if (scannedVideo) continue
+                        scannedVideo = true
+                    }
+                    val cues = extractor.extract(input, reference.map)?.cues ?: continue
+                    match(cues)?.let { return@withContext it }
+                }
             }
-            // At most one pass over a potentially very large remote video.
-            var scannedVideo = false
-            for (reference in references.take(3)) {
-                val input = reference.track.filename ?: videoInput ?: continue
-                if (!reference.track.external && input.isWebUrl()) {
-                    if (scannedVideo) continue
-                    scannedVideo = true
+            if (mode != SubtitleSyncMode.Subtitles && audioSource != null) {
+                val vad = SileroVad.load(context)
+                for (startSec in audioProbeStartsSeconds(positionSec, durationSec)) {
+                    coroutine.ensureActive()
+                    val pcm = extractor.extractAudioPcm(audioSource.input, audioSource.map, startSec) ?: continue
+                    val probs = vad.score(pcm) { coroutine.ensureActive() }
+                    val matched = AudioSubtitleAligner.align(
+                        document.cues,
+                        probs,
+                        (startSec * 1000.0).toLong(),
+                    ) { coroutine.ensureActive() }
+                    if (matched != null) {
+                        usedAudio = true
+                        return@withContext matched
+                    }
                 }
-                val cues = extractor.extract(input, reference.map)?.cues ?: continue
-                match(cues)?.let { return@withContext it }
             }
             null
-        } ?: return MR.strings.player_subtitle_sync_poor_match
+        } ?: return if (mode == SubtitleSyncMode.Audio || references.isEmpty()) {
+            if (audioSource == null) MR.strings.player_subtitle_sync_no_audio else MR.strings.player_subtitle_sync_audio_poor_match
+        } else {
+            MR.strings.player_subtitle_sync_poor_match
+        }
 
         if (!stillCurrent()) throw CancellationException()
         val name = target.title.ifBlank { uri?.lastPathSegment ?: File(filename.substringBefore('?')).name }
@@ -205,7 +275,7 @@ internal class SubtitleAutoSync(private val context: Context, private val scope:
             if (primary) MPVLib.setPropertyDouble("sub-speed", 1.0)
             copies += output
             applied = true
-            return MR.strings.player_subtitle_sync_done
+            return if (usedAudio) MR.strings.player_subtitle_sync_audio_done else MR.strings.player_subtitle_sync_done
         } finally {
             if (!applied) output.delete()
         }
@@ -239,6 +309,42 @@ private class SubtitleExtractor(
             val result = FfmpegRunner.ffmpeg(args, cleanup::nativeFinished)
             if (result !is FfmpegCommandResult.Success || output.length() !in 1 until 4L * 1024 * 1024) return null
             return SubtitleDocument.read(output.inputStream())
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            cleanup.nativeFinished()
+            return null
+        } finally {
+            cleanup.release()
+        }
+    }
+
+    suspend fun extractAudioPcm(input: String, map: String, startSeconds: Double, durationSeconds: Int = 90): ShortArray? {
+        val source = when {
+            input.startsWith("content://") -> FFmpegKitConfig.getSafParameterForRead(context, Uri.parse(input))
+            input.isWebUrl() -> input
+            else -> input.localPath()
+        } ?: return null
+        val output = File.createTempFile("audio-sync-", ".pcm", context.cacheDir)
+        val cleanup = NativeCleanup(output::delete)
+        try {
+            val ca = File(context.filesDir, "cacert.pem").takeIf { it.isFile }
+            val args = audioExtractionArgs(
+                input = source,
+                map = map,
+                startSeconds = startSeconds,
+                durationSeconds = durationSeconds,
+                output = output.absolutePath,
+                headers = requestHeaders(input),
+                forceMpegTs = input == videoInput && forceMpegTs,
+                caFile = ca?.absolutePath,
+            )
+            val result = FfmpegRunner.ffmpeg(args, cleanup::nativeFinished)
+            if (result !is FfmpegCommandResult.Success || output.length() !in 2 until 6L * 1024 * 1024) return null
+            val bytes = output.readBytes()
+            val samples = ShortArray(bytes.size / 2)
+            ByteBuffer.wrap(bytes, 0, samples.size * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(samples)
+            return samples
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

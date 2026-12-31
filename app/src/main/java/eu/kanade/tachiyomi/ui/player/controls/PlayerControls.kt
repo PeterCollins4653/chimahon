@@ -789,6 +789,7 @@ fun PlayerControls(
             onSelectSubtitleCue = viewModel::selectSubtitleCue,
             onSyncSubtitleCue = viewModel::syncSubtitleCue,
             subtitleSyncRunning = subtitleSyncRunning,
+            hasSubtitleSyncReference = viewModel::hasSubtitleSyncReference,
             onAutoSyncSubtitle = viewModel::autoSyncSubtitle,
             onLookupSubtitleCueWord = openSubtitleListLookup,
             onSubtitleRegexFiltersChanged = viewModel::refreshSubtitleRegexFilters,
