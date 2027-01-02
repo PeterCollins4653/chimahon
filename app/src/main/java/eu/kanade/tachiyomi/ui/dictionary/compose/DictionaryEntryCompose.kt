@@ -1,6 +1,8 @@
 package eu.kanade.tachiyomi.ui.dictionary.compose
 
 import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.RepeatMode
@@ -9,9 +11,11 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -46,12 +50,14 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ripple
@@ -81,6 +87,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -90,6 +97,7 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -109,6 +117,7 @@ import chimahon.GlossaryEntry
 import chimahon.LookupResult
 import chimahon.PitchEntry
 import chimahon.anki.AnkiProfile
+import chimahon.anki.MeaningPicker
 import chimahon.diagnostics.LookupProfiler
 import chimahon.renderer.DictionaryCore
 import eu.kanade.tachiyomi.ui.dictionary.DictionaryPreferences
@@ -318,6 +327,7 @@ fun DictionaryEntryCompose(
     historyCardStates: MutableMap<Int, NativeCardUiState>? = null,
     modifier: Modifier = Modifier,
     onAnkiLookup: ((Int, Int?, String?, String?, Boolean) -> Unit)? = null,
+    onPickedAnkiLookup: ((MeaningPicker.ProjectedMiningResult) -> Unit)? = null,
     onRecursiveLookup: ((String, String?, Int?, Float?, Float?, String?) -> Unit)? = null,
     onTabSelect: ((Int) -> Unit)? = null,
     onBack: (() -> Unit)? = null,
@@ -358,6 +368,7 @@ fun DictionaryEntryCompose(
     requestFocusOnMount: Boolean = false,
     onTextSelectionActiveChange: ((Boolean) -> Unit)? = null,
     onSelectionControllerChanged: ((NativeSelectionController?) -> Unit)? = null,
+    onPickModeExitReady: (((() -> Unit)?) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val appearance = rememberDictionaryRenderAppearance(eInkMode)
@@ -374,8 +385,37 @@ fun DictionaryEntryCompose(
     val border = appearance.border
     val hoverBg = appearance.hover
     var activeSelectionCards by remember { mutableStateOf<Set<Int>>(emptySet()) }
+    var pickCardIndex by remember(results, entryJsons, groupTerms, activeProfile) { mutableStateOf<Int?>(null) }
+    var pickSession by remember(results, entryJsons, groupTerms, activeProfile) { mutableStateOf<MeaningPicker.PickSession?>(null) }
     LaunchedEffect(results, entryJsons) {
         activeSelectionCards = emptySet()
+    }
+    val pickModeActive = pickCardIndex != null && pickSession != null
+    if (pickModeActive && LocalOnBackPressedDispatcherOwner.current != null) {
+        BackHandler {
+            pickCardIndex = null
+            pickSession = null
+        }
+    }
+    val pickModeExitReadyCallback = rememberUpdatedState(onPickModeExitReady)
+    DisposableEffect(pickModeActive) {
+        val exitAction: (() -> Unit)? = if (pickModeActive) {
+            {
+                pickCardIndex = null
+                pickSession = null
+            }
+        } else {
+            null
+        }
+        pickModeExitReadyCallback.value?.invoke(exitAction)
+        onDispose {
+            if (pickModeActive) {
+                pickModeExitReadyCallback.value?.invoke(null)
+            }
+        }
+    }
+    val orderedResults = remember(results, resultsAreOrdered, activeProfile) {
+        if (resultsAreOrdered) results else orderLookupResultsForDisplay(results, activeProfile, context)
     }
     val textSelectionActive = activeSelectionCards.isNotEmpty()
     val textSelectionActiveCallback = rememberUpdatedState(onTextSelectionActiveChange)
@@ -568,6 +608,135 @@ fun DictionaryEntryCompose(
                 onBack = onBack,
             )
         }
+        val activePickCardIdx = pickCardIndex
+        val activePickSession = pickSession
+        if (activePickCardIdx != null && activePickSession != null) {
+            val activeCard = effectivePlan.nativeCards.getOrNull(activePickCardIdx)?.card
+            val alreadyAddedCard = activeCard != null && activeCard.expression in existingExpressions
+            val summary = activePickSession.summary()
+            val actionBaseLabel = when {
+                alreadyAddedCard && activeProfile.ankiDupCheck && activeProfile.ankiDupAction == "overwrite" -> "Overwrite"
+                alreadyAddedCard && activeProfile.ankiDupCheck && activeProfile.ankiDupAction == "add" -> "Add dup"
+                else -> "Add"
+            }
+            val statusTitle = when {
+                summary.totalPicked == 0 -> "Tap meanings to pick"
+                summary.autoHanjaCount > 0 && summary.manualPicked > 0 -> "${summary.manualPicked} + Hanja"
+                else -> "${summary.totalPicked} picked"
+            }
+            val statusSub = buildList {
+                if (summary.autoHanjaLabels.isNotEmpty()) {
+                    add("Auto ${summary.autoHanjaLabels.joinToString(", ") { "【$it】" }}")
+                }
+                if (summary.usesNoExamplesCompanion) {
+                    add("[NE]")
+                }
+            }.joinToString(" · ")
+            val barBg = if (eInkMode) bgColor else accent.copy(alpha = 0.12f)
+            val barBorder = if (eInkMode) onBg else accent.copy(alpha = 0.35f)
+            val pillShape = if (eInkMode) RectangleShape else RoundedCornerShape(999.dp)
+            val pillBg = if (eInkMode) onBg else accent
+            val pillFg = if (eInkMode) bgColor else appearance.colorScheme.onPrimary
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = barBg,
+                contentColor = onBg,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(if (eInkMode) RectangleShape else CircleShape)
+                                .clickable {
+                                    pickCardIndex = null
+                                    pickSession = null
+                                },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Close,
+                                contentDescription = "Exit pick mode",
+                                tint = onBg,
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = statusTitle,
+                                color = onBg,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (statusSub.isNotEmpty()) {
+                                Text(
+                                    text = statusSub,
+                                    color = secondary,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                        if (activePickSession.hasPicks) {
+                            Text(
+                                text = "Clear",
+                                color = secondary,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(if (eInkMode) RectangleShape else RoundedCornerShape(6.dp))
+                                    .clickable { pickSession = activePickSession.clear() }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp),
+                            )
+                        }
+                        val commitEnabled = activePickSession.hasPicks && activeCard != null && onPickedAnkiLookup != null
+                        val countForButton = if (summary.manualPicked > 0) summary.manualPicked else summary.totalPicked
+                        Surface(
+                            shape = pillShape,
+                            color = if (commitEnabled) pillBg else pillBg.copy(alpha = 0.35f),
+                            contentColor = pillFg,
+                            border = if (eInkMode) BorderStroke(1.dp, onBg) else null,
+                            modifier = Modifier
+                                .clip(pillShape)
+                                .clickable(enabled = commitEnabled) {
+                                    val card = activeCard ?: return@clickable
+                                    val base = orderedResults.getOrNull(card.resultIndex) ?: orderedResults.firstOrNull() ?: return@clickable
+                                    val projected = MeaningPicker.projectForMining(
+                                        baseResult = base,
+                                        session = activePickSession,
+                                        mergedFrequencies = card.frequencies.takeIf { it.isNotEmpty() },
+                                        mergedPitches = card.pitches.takeIf { it.isNotEmpty() },
+                                    )
+                                    pickCardIndex = null
+                                    pickSession = null
+                                    onPickedAnkiLookup?.invoke(projected)
+                                },
+                        ) {
+                            Text(
+                                text = if (countForButton > 0) "$actionBaseLabel ($countForButton)" else actionBaseLabel,
+                                color = pillFg,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 5.dp),
+                            )
+                        }
+                    }
+                    HorizontalDivider(color = barBorder)
+                }
+            }
+        }
         // Bounded popup, opens at top: no item ahead to prefetch. Zero window removes the 2.1-2.3s
         // of off-screen card composition the default did on open (compose:lazy:prefetch:idle_frame).
         val popupListState = historyScrollState ?: androidx.compose.runtime.key(results, entryJsons) {
@@ -693,7 +862,7 @@ fun DictionaryEntryCompose(
             effectivePlan.nativeCards.isNotEmpty() -> results.size
             else -> 0
         }
-        val showNavButtons = showNavigationButtons && !isLoading && navTargetCount > 1
+        val showNavButtons = showNavigationButtons && !isLoading && !pickModeActive && navTargetCount > 1
         Box(Modifier.fillMaxSize()) {
             when {
                 isLoading || effectivePlan == RenderPlan.Empty -> {
@@ -748,7 +917,9 @@ fun DictionaryEntryCompose(
                     ) {
                         items(count = effectivePlan.nativeCards.size, key = { "native-card-$it" },
                             contentType = { "native-card" }) { index ->
-                            NativeTermCardContent(effectivePlan.nativeCards[index], activeProfile,
+                            val nativeCard = effectivePlan.nativeCards[index]
+                            val cardPickSession = if (pickCardIndex == index) pickSession else null
+                            NativeTermCardContent(nativeCard, activeProfile,
                                 onAnkiLookup, onRecursiveLookup, wordAudioEnabled, wordAudioAutoplayOverride == true,
                                 accent, onBg,
                                 onTextSelectionActiveChange = { active ->
@@ -759,7 +930,31 @@ fun DictionaryEntryCompose(
                                     }
                                 },
                                 onSelectionControllerChanged = onSelectionControllerChanged,
-                                cardStates = historyCardStates)
+                                cardStates = historyCardStates,
+                                anyPickModeActive = pickModeActive,
+                                pickSession = cardPickSession,
+                                onEnterPickMode = if (onPickedAnkiLookup != null) {
+                                    {
+                                        onSelectionControllerChanged?.invoke(null)
+                                        onTextSelectionActiveChange?.invoke(false)
+                                        activeSelectionCards = emptySet()
+                                        val allGlosses = nativeCard.card.dictGroups.flatMap { it.glosses }
+                                        pickCardIndex = index
+                                        pickSession = MeaningPicker.PickSession.create(allGlosses)
+                                    }
+                                } else {
+                                    null
+                                },
+                                onTogglePickRow = { rowIdx ->
+                                    if (pickCardIndex == index) {
+                                        pickSession = pickSession?.toggleRow(rowIdx)
+                                    }
+                                },
+                                onTogglePickSense = { rowIdx, senseIdx ->
+                                    if (pickCardIndex == index) {
+                                        pickSession = pickSession?.toggleSense(rowIdx, senseIdx)
+                                    }
+                                })
                         }
                     }
                 }
@@ -1121,6 +1316,7 @@ private val LocalExistingExpressions = compositionLocalOf { emptySet<String>() }
 private val LocalPendingAnkiExpressions = compositionLocalOf { emptySet<String>() }
 private val LocalPopupActionHoverBg = compositionLocalOf { Color.Unspecified }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PopupActionButton(
     onClick: () -> Unit,
@@ -1128,8 +1324,10 @@ private fun PopupActionButton(
     enabled: Boolean = true,
     active: Boolean = false,
     onBg: Color,
+    onLongClick: (() -> Unit)? = null,
     content: @Composable (highlighted: Boolean) -> Unit,
 ) {
+    val haptic = LocalHapticFeedback.current
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
     var tapNonce by remember { mutableIntStateOf(0) }
@@ -1155,13 +1353,19 @@ private fun PopupActionButton(
             .size(28.dp)
             .clip(CircleShape)
             .background(containerColor)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = ripple(bounded = true, color = onBg),
                 enabled = enabled,
                 onClick = {
                     tapNonce++
                     onClick()
+                },
+                onLongClick = onLongClick?.let { callback ->
+                    {
+                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        callback()
+                    }
                 },
             ),
         contentAlignment = Alignment.Center,
@@ -1193,18 +1397,26 @@ internal fun TermCardAnkiActions(
     buttonSize: androidx.compose.ui.unit.Dp = 28.dp,
     iconSize: androidx.compose.ui.unit.Dp = 20.dp,
     buttonColor: Color? = null,
+    dupCheck: Boolean = true,
+    onLongPressAdd: (() -> Unit)? = null,
 ) {
     val alreadyAdded = expression in LocalExistingExpressions.current
     val pending = expression in LocalPendingAnkiExpressions.current
     val showAdd = !hideAdd && (!alreadyAdded || dupAction != "prevent")
     val addAction = rememberUpdatedState { onAnkiLookup(resultIndex, null, selectedDict, popupSelection, false) }
     val openAction = rememberUpdatedState { onAnkiLookup(resultIndex, null, selectedDict, popupSelection, true) }
+    val longPressAction = rememberUpdatedState(onLongPressAdd)
+    val canPickMeanings = onLongPressAdd != null && !(alreadyAdded && dupCheck && dupAction in setOf("prevent", "open"))
     val onAdd = remember { { addAction.value() } }
     val onOpen = remember { { openAction.value() } }
+    val onLongPress = remember(canPickMeanings) {
+        if (canPickMeanings) ({ longPressAction.value?.invoke(); Unit }) else null
+    }
     val restingTint = buttonColor ?: onBg.copy(alpha = 0.6f)
     if (showAdd) {
         PopupActionButton(
             onClick = onAdd,
+            onLongClick = onLongPress,
             enabled = !pending,
             active = pending,
             onBg = onBg,

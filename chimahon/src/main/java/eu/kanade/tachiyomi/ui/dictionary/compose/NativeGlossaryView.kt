@@ -60,6 +60,7 @@ public class NativeGlossaryView(context: Context) : View(context) {
     private var kanjiLookup: ((String) -> Unit)? = null
     private var recursiveLookup: ((NativeGlossaryHit) -> Unit)? = null
     private var recursiveSelection: NativeRecursiveSelection? = null
+    private var pickModeActive = false
     private var selectionRects: List<RectF> = emptyList()
     private var pressedRects: List<RectF> = emptyList()
     private var pressedIsDisclosure = false
@@ -141,7 +142,8 @@ public class NativeGlossaryView(context: Context) : View(context) {
         onLongAction: ((StructuredNode.Element) -> Unit)? = null, onKanjiLookup: ((String) -> Unit)? = null,
         onRecursiveLookup: ((NativeGlossaryHit) -> Unit)? = null, selection: NativeRecursiveSelection? = null,
         onDetails: ((NativeGlossaryDetails) -> Unit)? = null, onTextSelectionChanged: ((String?) -> Unit)? = null,
-        onSelectionControllerChanged: ((NativeSelectionController?) -> Unit)? = null) {
+        onSelectionControllerChanged: ((NativeSelectionController?) -> Unit)? = null,
+        pickModeActive: Boolean = false) {
         lookup = onLookup
         toggle = onToggle
         detailsAction = onDetails
@@ -152,6 +154,14 @@ public class NativeGlossaryView(context: Context) : View(context) {
         recursiveLookup = onRecursiveLookup
         recursiveSelection = selection
         dictionary = name
+        val enteringPickMode = pickModeActive && !this.pickModeActive
+        this.pickModeActive = pickModeActive
+        if (enteringPickMode) {
+            removeCallbacks(longPress)
+            clearPressed()
+            clearRecursiveSelection()
+            clearTextSelection()
+        }
         if (document !== value) {
             clearPressed()
             clearRecursiveSelection()
@@ -176,6 +186,17 @@ public class NativeGlossaryView(context: Context) : View(context) {
 
     private fun updatePressedHighlight(x: Float, y: Float) {
         val hit = document?.hit(x, y) ?: return
+        if (pickModeActive) {
+            if (hit.disclosure != null) {
+                pressedRects = listOfNotNull(hit.pressBounds)
+                pressedIsDisclosure = true
+                pressedAccentStripe = hit.disclosure.attributes.properties["cardAction"].orEmpty().let {
+                    it.startsWith("group:") || it.startsWith("pick:")
+                }
+                if (pressedRects.isNotEmpty()) invalidate()
+            }
+            return
+        }
         when {
             hit.details != null -> {
                 pressedRects = listOfNotNull(hit.pressBounds)
@@ -352,7 +373,9 @@ public class NativeGlossaryView(context: Context) : View(context) {
                 if (textSelectionSurface == null) {
                     updatePressedHighlight(event.x, event.y)
                 }
-                postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                if (!pickModeActive) {
+                    postDelayed(longPress, ViewConfiguration.getLongPressTimeout().toLong())
+                }
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -388,19 +411,23 @@ public class NativeGlossaryView(context: Context) : View(context) {
                         return true
                     }
                     val hit = document?.hit(event.x, event.y)
-                    hit?.details?.let { detailsAction?.invoke(it) } ?: hit?.disclosure?.let { toggle?.invoke(it) } ?: hit?.href?.let { href ->
-                        recursiveSelection?.clear()
-                        val (tapX, tapY) = windowTapDp(event.x, event.y)
-                        openStructuredLink(href, tapX, tapY)
-                    } ?: hit?.lookup?.let {
-                        if (recursiveLookup != null) {
+                    if (pickModeActive) {
+                        hit?.disclosure?.let { toggle?.invoke(it) }
+                    } else {
+                        hit?.details?.let { detailsAction?.invoke(it) } ?: hit?.disclosure?.let { toggle?.invoke(it) } ?: hit?.href?.let { href ->
+                            recursiveSelection?.clear()
                             val (tapX, tapY) = windowTapDp(event.x, event.y)
-                            val tapped = hit.copy(tapX = tapX, tapY = tapY)
-                            tapped.surface = hit.surface
-                            tapped.textOffset = hit.textOffset
-                            recursiveSelection?.select(this, tapped)
-                            recursiveLookup?.invoke(tapped)
-                        } else if (hit.kanji && kanjiLookup != null) kanjiLookup?.invoke(it) else lookup?.invoke(it)
+                            openStructuredLink(href, tapX, tapY)
+                        } ?: hit?.lookup?.let {
+                            if (recursiveLookup != null) {
+                                val (tapX, tapY) = windowTapDp(event.x, event.y)
+                                val tapped = hit.copy(tapX = tapX, tapY = tapY)
+                                tapped.surface = hit.surface
+                                tapped.textOffset = hit.textOffset
+                                recursiveSelection?.select(this, tapped)
+                                recursiveLookup?.invoke(tapped)
+                            } else if (hit.kanji && kanjiLookup != null) kanjiLookup?.invoke(it) else lookup?.invoke(it)
+                        }
                     }
                     performClick()
                 } else {

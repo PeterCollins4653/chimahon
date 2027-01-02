@@ -17,6 +17,7 @@ internal class NativeCommandSurface(
     override val y: Int = 0,
     private val headword: String? = null,
     private val textColor: Int? = null,
+    private val drawAlpha: Int = 255,
 ) : NativeGlossaryItem {
     private val viewport = Rect()
     @Volatile private var raster: Bitmap? = null
@@ -33,7 +34,8 @@ internal class NativeCommandSurface(
         ny: Int = y,
         nhw: String? = headword,
         nColor: Int? = textColor,
-    ): NativeCommandSurface = NativeCommandSurface(drawing, source, scale, width, height, nx, ny, nhw, nColor).also { next ->
+        nAlpha: Int = drawAlpha,
+    ): NativeCommandSurface = NativeCommandSurface(drawing, source, scale, width, height, nx, ny, nhw, nColor, nAlpha).also { next ->
         if (nColor == textColor) {
             synchronized(this) {
                 val existing = raster
@@ -51,6 +53,8 @@ internal class NativeCommandSurface(
     fun asHeadword(expression: String) = copyWith(nhw = expression)
 
     fun tinted(color: Int) = copyWith(nColor = color)
+
+    fun dimmed(alpha: Float) = copyWith(nAlpha = (alpha.coerceIn(0f, 1f) * 255f).toInt())
 
     fun lookupAt(px: Float, py: Float): String? = hitAt(px, py)?.lookup
 
@@ -145,6 +149,7 @@ internal class NativeCommandSurface(
                 rasterBounds.set(viewport)
                 rasterColor = textColor
                 bitmapSource.set(0, 0, w, h)
+                bitmapPaint.alpha = drawAlpha
                 canvas.drawBitmap(pixels, bitmapSource, viewport, bitmapPaint)
             } else {
                 val pixels = checkNotNull(bitmap)
@@ -154,6 +159,7 @@ internal class NativeCommandSurface(
                     viewport.right - rasterBounds.left,
                     viewport.bottom - rasterBounds.top,
                 )
+                bitmapPaint.alpha = drawAlpha
                 canvas.drawBitmap(pixels, bitmapSource, viewport, bitmapPaint)
             }
         } finally { canvas.restoreToCount(checkpoint) }

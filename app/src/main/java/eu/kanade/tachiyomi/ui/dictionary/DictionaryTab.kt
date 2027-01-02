@@ -57,6 +57,7 @@ import chimahon.LookupResult
 import chimahon.anki.AnkiCardCreator
 import chimahon.anki.AnkiDroidBridge
 import chimahon.anki.AnkiResult
+import chimahon.anki.MeaningPicker
 import chimahon.dictionary.DictionaryType
 import chimahon.dictionary.scanDictionaryFolders
 import eu.kanade.domain.ui.UiPreferences
@@ -612,6 +613,78 @@ data object DictionaryTab : Tab {
                 null
             }
         }
+        val onPickedAnkiLookupImpl: ((MeaningPicker.ProjectedMiningResult) -> Unit)? = if (ankiEnabled) {
+            { projected ->
+                val result = projected.result
+                val targetFrameId = currentFrame?.id
+                val expression = result.term.expression
+                if (expression !in pendingAnkiExpressions) {
+                    pendingAnkiExpressions = pendingAnkiExpressions + expression
+                    scope.launch {
+                        try {
+                            val ankiResult = AnkiCardCreator.addToAnki(
+                                context = context,
+                                result = result,
+                                deck = ankiDeck,
+                                model = ankiModel,
+                                fieldMapJson = ankiFieldMap,
+                                tags = ankiTags,
+                                dupCheck = ankiDupCheck,
+                                dupScope = ankiDupScope,
+                                dupAction = ankiDupAction,
+                                styles = styles,
+                                forceOpen = false,
+                                type = "novel",
+                                syncOnCreate = ankiSyncOnCreate,
+                                profileId = activeProfile.id,
+                                dictionaryOrder = activeProfile.dictionaryOrder,
+                                dictionaryCategories = activeProfile.dictionaryCategoryMap(),
+                                pickedDictionaries = projected.pickedDictionaries,
+                                suppressedCompanionDictionaries = projected.suppressedCompanionDictionaries,
+                                companionCategoryFallback = projected.companionCategoryFallback,
+                            )
+                            if (ankiResult is AnkiResult.Success || ankiResult is AnkiResult.CardExists || ankiResult is AnkiResult.OpenCard) {
+                                val idx = targetFrameId?.let { id -> lookupStack.indexOfFirst { it.id == id } } ?: -1
+                                if (idx >= 0) {
+                                    val frame = lookupStack[idx]
+                                    val newExisting = frame.existingExpressions + expression
+                                    lookupStack[idx] = frame.copy(
+                                        existingExpressions = newExisting,
+                                        existingCardIds = cacheAnkiResultNoteId(
+                                            frame.existingCardIds,
+                                            expression,
+                                            ankiResult,
+                                        ),
+                                    )
+                                }
+                            }
+                            when (ankiResult) {
+                                is AnkiResult.Success -> context.toast(MR.strings.anki_card_added)
+                                is AnkiResult.CardExists -> context.toast(MR.strings.anki_card_exists)
+                                is AnkiResult.OpenCard -> AnkiDroidBridge(context).guiBrowseNotes(ankiResult.noteIds)
+                                is AnkiResult.PermissionDenied -> context.toast(MR.strings.pref_anki_permission_denied)
+                                is AnkiResult.Error -> context.toast(
+                                    context.stringResource(MR.strings.anki_card_error, ankiResult.message),
+                                )
+                                is AnkiResult.NotConfigured -> context.toast(MR.strings.anki_not_configured)
+                            }
+                        } finally {
+                            pendingAnkiExpressions = pendingAnkiExpressions - expression
+                        }
+                    }
+                }
+            }
+        } else {
+            null
+        }
+        val onPickedAnkiLookupRef = rememberUpdatedState(onPickedAnkiLookupImpl)
+        val onPickedAnkiLookup: ((MeaningPicker.ProjectedMiningResult) -> Unit)? = remember(ankiEnabled) {
+            if (ankiEnabled) {
+                { projected -> onPickedAnkiLookupRef.value?.invoke(projected) }
+            } else {
+                null
+            }
+        }
 
         LaunchedEffect(Unit) {
             (context as? MainActivity)?.ready = true
@@ -861,6 +934,7 @@ data object DictionaryTab : Tab {
                     cardPreparation = currentFrame?.cardPreparation,
                     planSlot = currentFrame?.planSlot,
                     onAnkiLookup = onAnkiLookup,
+                    onPickedAnkiLookup = onPickedAnkiLookup,
                     onRecursiveLookup = stableRecursiveLookup,
                     onTabSelect = stableTabSelect,
                     onBack = stableBack,

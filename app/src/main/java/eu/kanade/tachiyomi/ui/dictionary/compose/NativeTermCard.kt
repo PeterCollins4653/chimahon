@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 import chimahon.GlossaryEntry
 import chimahon.anki.AnkiProfile
+import chimahon.anki.MeaningPicker
 import chimahon.diagnostics.LookupProfiler
 import chimahon.renderer.DictionaryCore
 import org.json.JSONArray
@@ -96,6 +97,207 @@ internal class NativeTermCard(val card: TermCard, val pieces: List<NativeCardPie
                 stripe = if (highlighted) appearance.accent.toArgb() else 0,
                 tint = if (highlighted) appearance.accent.toArgb() else null,
                 pieceIndex = pieceIndex)
+        }
+        if (fragments.isEmpty()) {
+            return NativeGlossaryDocument(emptyList(), ParsedCss.EMPTY, layout.style, emptyList(), layout.density,
+                layout.direction, layout.resolver, layout.secondary, layout.border, contentWidth, 1, emptyList(), profilingId)
+        }
+        return placeNativeCard(fragments, BooleanArray(fragments.size) { fragments[it].document.height > 0 },
+            contentWidth, profilingId,
+            separator = if (index > 0 && sepHeightPx > 0) chromeStyle.entrySepColor.toArgb() else 0,
+            separatorHeightPx = sepHeightPx,
+            separatorMarginTopPx = sepMarginTopPx)
+    }
+
+    fun buildPickModePieces(): List<NativeCardPiece> {
+        val scale = layout.density.density
+        fun px(dp: Int) = (dp * scale).roundToInt()
+        val padLeft = ((chromeStyle.entriesPadLeftDp ?: 4f) * scale).roundToInt().coerceAtLeast(0)
+        val padRight = ((chromeStyle.entriesPadRightDp ?: 12f) * scale).roundToInt().coerceAtLeast(0)
+        val width = (layout.viewportWidth - padLeft - padRight).coerceAtLeast(1)
+        val multiDefIndentDp = (chromeStyle.defListPadLeftDp ?: 16f).roundToInt().coerceAtLeast(0)
+        val badgeReservePx = px(24)
+        val stripePadPx = px(6)
+
+        val parts = ArrayList<NativeCardPiece>()
+        // Keep all non-dictionary chrome pieces (headword, tags, deinflection, frequencies, pitches).
+        for (piece in pieces) {
+            if (piece.group < 0) parts.add(piece)
+        }
+        var flatIndex = 0
+        card.dictGroups.forEachIndexed { groupIndex, group ->
+            for (piece in pieces) {
+                if (piece.group == groupIndex && piece.action == "group:$groupIndex") {
+                    parts.add(piece)
+                }
+            }
+            val groupCss = presentation.groups[groupIndex].css
+            group.glosses.forEachIndexed { glossIndex, gloss ->
+                val rowIdx = flatIndex++
+                val defTags = presentation.groups[groupIndex].definitionTags[glossIndex]
+                val left = if (group.glosses.size == 1) 0 else multiDefIndentDp
+                val glossWidth = (width - px(left)).coerceAtLeast(1)
+                if (defTags.isNotEmpty()) {
+                    parts.add(
+                        NativeCardPiece(
+                            nativeCardSource {
+                                element("div", "definition-tag-list") { defTags.forEach { tagChip(it) } }
+                            },
+                            groupCss,
+                            glossWidth,
+                            group.dictName,
+                            groupIndex,
+                            true,
+                            px(left),
+                            px(3),
+                            px(2),
+                        ),
+                    )
+                }
+                val split = MeaningPicker.splitGlossaryForPickMode(gloss.glossary)
+                val pickWidth = (glossWidth - badgeReservePx - stripePadPx).coerceAtLeast(1)
+                if (split != null) {
+                    split.headerJson?.let { headerJson ->
+                        parts.add(
+                            NativeCardPiece(
+                                nativeCoreSource(headerJson),
+                                groupCss,
+                                glossWidth,
+                                group.dictName,
+                                groupIndex,
+                                true,
+                                px(left),
+                                if (defTags.isEmpty()) px(3) else 0,
+                                px(2),
+                            ),
+                        )
+                    }
+                    split.senseJsons.forEachIndexed { senseIdx, senseJson ->
+                        parts.add(
+                            NativeCardPiece(
+                                nativeCoreSource(senseJson),
+                                groupCss,
+                                pickWidth,
+                                group.dictName,
+                                groupIndex,
+                                true,
+                                px(left) + stripePadPx,
+                                px(2),
+                                px(3),
+                                action = "pick:$rowIdx:$senseIdx",
+                                definitionIndex = 0,
+                            ),
+                        )
+                    }
+                    split.footerJson?.let { footerJson ->
+                        parts.add(
+                            NativeCardPiece(
+                                nativeCoreSource(footerJson),
+                                groupCss,
+                                glossWidth,
+                                group.dictName,
+                                groupIndex,
+                                true,
+                                px(left),
+                                px(2),
+                                px(3),
+                            ),
+                        )
+                    }
+                } else {
+                    parts.add(
+                        NativeCardPiece(
+                            nativeCoreSource(gloss.glossary),
+                            groupCss,
+                            pickWidth,
+                            group.dictName,
+                            groupIndex,
+                            true,
+                            px(left) + stripePadPx,
+                            if (defTags.isEmpty()) px(3) else 0,
+                            px(3),
+                            action = "pick:$rowIdx",
+                            definitionIndex = glossIndex + 1,
+                        ),
+                    )
+                }
+            }
+        }
+        return parts
+    }
+
+    fun assemblePickMode(
+        ready: Map<List<StructuredNode>, NativeGlossaryDocument>,
+        pickPieces: List<NativeCardPiece>,
+        open: Set<Int>,
+        details: Boolean,
+        session: MeaningPicker.PickSession,
+    ): NativeGlossaryDocument {
+        val density = layout.density.density
+        val sepMarginTopPx = if (index > 0) ((chromeStyle.entrySepMarginTopDp ?: 2f) * density).roundToInt().coerceAtLeast(0) else 0
+        val sepHeightPx = if (index > 0) ((chromeStyle.entrySepWidthDp ?: 2f) * density).roundToInt().coerceAtLeast(0) else 0
+        val sepPadTopPx = if (index > 0) ((chromeStyle.entrySepPadTopDp ?: 10f) * density).roundToInt().coerceAtLeast(0) else 0
+        val firstCardTopPx = if (index == 0) ((chromeStyle.entryPadTopDp ?: 10f) * density).roundToInt().coerceAtLeast(0) else sepMarginTopPx + sepHeightPx + sepPadTopPx
+        val cardPadBottomPx = ((chromeStyle.entryPadBottomDp ?: 8f) * density).roundToInt().coerceAtLeast(0)
+        val padLeft = ((chromeStyle.entriesPadLeftDp ?: 4f) * density).roundToInt().coerceAtLeast(0)
+        val padRight = ((chromeStyle.entriesPadRightDp ?: 12f) * density).roundToInt().coerceAtLeast(0)
+        val contentWidth = (layout.viewportWidth - padLeft - padRight).coerceAtLeast(1)
+
+        val eInk = layout.eInk
+        val accentArgb = if (eInk) appearance.onBg.toArgb() else appearance.accent.toArgb()
+        val pickedBgArgb = if (eInk) 0 else ((accentArgb and 0x00FFFFFF) or 0x1E000000)
+        val badgeBorderArgb = if (eInk) appearance.onBg.toArgb() else ((appearance.secondary.toArgb() and 0x00FFFFFF) or 0xAA000000.toInt())
+        val badgeCheckArgb = if (eInk) appearance.bg.toArgb() else appearance.colorScheme.onPrimary.toArgb()
+        val dimLevel = if (eInk) 0.55f else 0.38f
+
+        val visiblePieces = pickPieces.mapIndexedNotNull { pieceIndex, piece ->
+            if (!visible(piece, open, details)) return@mapIndexedNotNull null
+            val document = ready[piece.nodes] ?: return@mapIndexedNotNull null
+            Triple(pieceIndex, piece, document)
+        }
+        val fragments = visiblePieces.mapIndexed { idx, (pieceIndex, piece, document) ->
+            val actionName = piece.action?.takeIf { it != "process-details" }
+            val action = actionName?.let { name ->
+                StructuredNode.Element(
+                    StructuredTag.Summary,
+                    listOf(StructuredNode.Text(if (piece.group >= 0) card.dictGroups[piece.group].title else card.expression)),
+                    StructuredAttributes(properties = mapOf("cardAction" to name)),
+                )
+            }
+            var isPickable = false
+            var isPicked = false
+            if (actionName != null && actionName.startsWith("pick:")) {
+                isPickable = true
+                val parts = actionName.split(':')
+                val rowIdx = parts.getOrNull(1)?.toIntOrNull()
+                val senseIdx = parts.getOrNull(2)?.toIntOrNull()
+                if (rowIdx != null) {
+                    isPicked = if (senseIdx != null) session.isSensePicked(rowIdx, senseIdx)
+                    else session.isRowPickedAll(rowIdx)
+                }
+            }
+            val dictHasPicks = piece.group >= 0 && session.dictHasPicks(card.dictGroups[piece.group].dictName)
+            val dimAlpha = if (isPickable && dictHasPicks && !isPicked) dimLevel else 1f
+            val before = if (idx == 0) firstCardTopPx else piece.before
+            val after = if (idx == visiblePieces.lastIndex) piece.after + cardPadBottomPx else piece.after
+            NativeCardFragment(
+                document = document,
+                dictionary = piece.dictionary,
+                left = piece.left,
+                before = before,
+                after = after,
+                action = action,
+                headword = if (piece === pieces.first()) card.expression else null,
+                background = if (isPicked) pickedBgArgb else 0,
+                stripe = if (isPicked) accentArgb else 0,
+                tint = null,
+                pieceIndex = pieceIndex,
+                dimAlpha = dimAlpha,
+                pickBadge = if (!isPickable) 0 else if (isPicked) 2 else 1,
+                badgeBorderColor = badgeBorderArgb,
+                badgeFillColor = accentArgb,
+                badgeCheckColor = badgeCheckArgb,
+            )
         }
         if (fragments.isEmpty()) {
             return NativeGlossaryDocument(emptyList(), ParsedCss.EMPTY, layout.style, emptyList(), layout.density,
@@ -490,7 +692,12 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
     audioEnabled: Boolean, autoplay: Boolean, accent: Color, onBg: Color,
     onTextSelectionActiveChange: ((Boolean) -> Unit)? = null,
     onSelectionControllerChanged: ((NativeSelectionController?) -> Unit)? = null,
-    cardStates: MutableMap<Int, NativeCardUiState>? = null) {
+    cardStates: MutableMap<Int, NativeCardUiState>? = null,
+    anyPickModeActive: Boolean = false,
+    pickSession: MeaningPicker.PickSession? = null,
+    onEnterPickMode: (() -> Unit)? = null,
+    onTogglePickRow: ((Int) -> Unit)? = null,
+    onTogglePickSense: ((Int, Int) -> Unit)? = null) {
     val persisted = remember(model, cardStates) { cardStates?.get(model.index) }
     var open by remember(model, cardStates) { mutableStateOf(persisted?.open ?: model.initiallyOpen) }
     var processDetails by remember(model, cardStates) { mutableStateOf(persisted?.processDetails ?: false) }
@@ -502,6 +709,11 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
     }
     var document by remember(model) { mutableStateOf(model.initial) }
     var ready by remember(model) { mutableStateOf(model.documents) }
+    val isThisCardPicking = pickSession != null
+    val pickPieces = remember(model, isThisCardPicking) {
+        if (isThisCardPicking) model.buildPickModePieces() else null
+    }
+    var pickReady by remember(model, isThisCardPicking) { mutableStateOf<Map<List<StructuredNode>, NativeGlossaryDocument>>(emptyMap()) }
 
     fun persistUiState(
         nextOpen: Set<Int> = open,
@@ -523,9 +735,52 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
         return source.details.filter { it.open }.mapTo(HashSet()) { it.index }
     }
 
-    LaunchedEffect(model, open, processDetails, selected, detailsState) {
-        if (open == model.initiallyOpen && !processDetails && selected == null && detailsState.isEmpty() &&
-            document === model.initial) return@LaunchedEffect
+    LaunchedEffect(model, open, processDetails, selected, detailsState, pickSession, pickPieces) {
+        if (pickSession != null && pickPieces != null) {
+            val snapshot = IdentityHashMap<List<StructuredNode>, NativeGlossaryDocument>().apply {
+                putAll(ready)
+                putAll(pickReady)
+            }
+            val wantedOpen = open
+            val wantedDetails = processDetails
+            val result = withContext(glossaryPreparationDispatcher) {
+                val caller = currentCoroutineContext()
+                val missing = pickPieces.filter { model.visible(it, wantedOpen, wantedDetails) && !snapshot.containsKey(it.nodes) }
+                if (missing.isNotEmpty()) {
+                    // Always compile Pick Mode split pieces with compactGlossary = false and preserve dictionary scope.
+                    NativeCoreCompiler(model.layout.density, model.layout.direction, model.layout.resolver,
+                        model.layout.secondary, model.layout.border, fontFiles = model.layout.fontFiles,
+                        language = model.layout.language, compactGlossary = false,
+                        defaultFontFamily = model.layout.defaultFontFamily, eInkMode = model.layout.eInk).use { core ->
+                        val prepared = core.prepareBatch(
+                            missing.map {
+                                NativeDrawingInput(
+                                    nativeCoreRaw(it.nodes),
+                                    it.css.nativeSourceCss,
+                                    it.width,
+                                    it.nodes,
+                                    it.css,
+                                    it.definitionIndex,
+                                    it.dictionary,
+                                )
+                            },
+                            model.layout.style,
+                            dark = model.appearance.isDark,
+                            checkCancellation = { caller.ensureActive() },
+                        )
+                        missing.forEachIndexed { i, part -> snapshot[part.nodes] = prepared[i] }
+                    }
+                }
+                snapshot to model.assemblePickMode(snapshot, pickPieces, wantedOpen, wantedDetails, pickSession)
+            }
+            pickReady = result.first
+            document = result.second
+            return@LaunchedEffect
+        }
+        if (open == model.initiallyOpen && !processDetails && selected == null && detailsState.isEmpty()) {
+            if (document !== model.initial) document = model.initial
+            return@LaunchedEffect
+        }
         val snapshot = ready
         val wantedOpen = open
         val wantedDetails = processDetails
@@ -540,7 +795,7 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
                 language = model.layout.language, compactGlossary = model.layout.compactGlossary,
                 defaultFontFamily = model.layout.defaultFontFamily, eInkMode = model.layout.eInk).use { core ->
                 val prepared = core.prepareBatch(missing.map { NativeDrawingInput(nativeCoreRaw(it.nodes), it.css.nativeSourceCss,
-                    it.width, it.nodes, it.css, it.definitionIndex) }, model.layout.style, dark = model.appearance.isDark,
+                    it.width, it.nodes, it.css, it.definitionIndex, it.dictionary) }, model.layout.style, dark = model.appearance.isDark,
                     checkCancellation = { caller.ensureActive() })
                 missing.forEachIndexed { i, part -> preparedDocuments[part.nodes] = prepared[i] }
             }
@@ -555,7 +810,7 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
                     openDetails = openSet.sorted().toIntArray(),
                     defaultFontFamily = model.layout.defaultFontFamily, eInkMode = model.layout.eInk).use { core ->
                     val prepared = core.prepareBatch(listOf(NativeDrawingInput(nativeCoreRaw(piece.nodes),
-                        piece.css.nativeSourceCss, piece.width, piece.nodes, piece.css, piece.definitionIndex)), model.layout.style,
+                        piece.css.nativeSourceCss, piece.width, piece.nodes, piece.css, piece.definitionIndex, piece.dictionary)), model.layout.style,
                         dark = model.appearance.isDark, checkCancellation = { caller.ensureActive() }).single()
                     detailsCache[key] = prepared
                     detailsDocuments[pieceIndex] = prepared
@@ -571,7 +826,15 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
     Box(Modifier.fillMaxWidth()) {
         NativeDocumentContent(document, model.card.expression, lookup, onAction = { node ->
             val action = node.attributes.properties["cardAction"].orEmpty()
-            if (action == "process") {
+            if (action.startsWith("pick:")) {
+                val parts = action.split(':')
+                val rowIdx = parts.getOrNull(1)?.toIntOrNull()
+                val senseIdx = parts.getOrNull(2)?.toIntOrNull()
+                if (rowIdx != null) {
+                    if (senseIdx != null) onTogglePickSense?.invoke(rowIdx, senseIdx)
+                    else onTogglePickRow?.invoke(rowIdx)
+                }
+            } else if (action == "process") {
                 val next = !processDetails
                 processDetails = next
                 persistUiState(nextProcess = next)
@@ -582,17 +845,23 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
                 persistUiState(nextOpen = next)
             }
         }, onLongAction = { node ->
+            if (anyPickModeActive) return@NativeDocumentContent
             node.attributes.properties["cardAction"]?.removePrefix("group:")?.toIntOrNull()?.let { group ->
                 val name = model.card.dictGroups[group].dictName
                 val next = if (selected == name) null else name
                 selected = next
                 persistUiState(nextSelected = next)
             }
-        }, onKanjiLookup = { text -> sink.value?.invoke(text, null, null, null, null, "kanji") },
-            onRecursiveLookup = { hit -> hit.lookup?.let { text ->
-                sink.value?.invoke(text, hit.sentence, hit.sentenceOffset, hit.tapX, hit.tapY, if (hit.kanji) "kanji" else "term")
-            } },
+        }, onKanjiLookup = { text -> if (!anyPickModeActive) sink.value?.invoke(text, null, null, null, null, "kanji") },
+            onRecursiveLookup = { hit ->
+                if (!anyPickModeActive) {
+                    hit.lookup?.let { text ->
+                        sink.value?.invoke(text, hit.sentence, hit.sentenceOffset, hit.tapX, hit.tapY, if (hit.kanji) "kanji" else "term")
+                    }
+                }
+            },
             onDetails = { details ->
+                if (anyPickModeActive) return@NativeDocumentContent
                 val pieceIndex = details.pieceIndex
                 if (pieceIndex >= 0) {
                     val baseline = initialOpenDetails(pieceIndex)
@@ -607,7 +876,8 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
                 selectedText = text
                 onTextSelectionActiveChange?.invoke(!text.isNullOrEmpty())
             },
-            onSelectionControllerChanged = onSelectionControllerChanged)
+            onSelectionControllerChanged = onSelectionControllerChanged,
+            pickModeActive = anyPickModeActive)
         val headHeight = with(model.layout.density) { model.documents.getValue(model.pieces.first().nodes).height.toDp() }
         val chromeStyle = model.chromeStyle
         val btnSize = (chromeStyle.actionBtnSizeDp ?: 28f).dp
@@ -629,8 +899,10 @@ internal fun NativeTermCardContent(model: NativeTermCard, profile: AnkiProfile,
             if (onAnkiLookup != null && (!chromeStyle.ankiAddHidden || !chromeStyle.ankiOpenHidden)) {
                 TermCardAnkiActions(model.card.resultIndex, model.card.expression,
                     selected, profile.ankiDupAction, onAnkiLookup, btnColor, popupSelection = selectedText,
-                    hideAdd = chromeStyle.ankiAddHidden, hideOpen = chromeStyle.ankiOpenHidden,
-                    buttonSize = btnSize, iconSize = iconSize, buttonColor = chromeStyle.actionBtnColor)
+                    hideAdd = chromeStyle.ankiAddHidden || isThisCardPicking, hideOpen = chromeStyle.ankiOpenHidden,
+                    buttonSize = btnSize, iconSize = iconSize, buttonColor = chromeStyle.actionBtnColor,
+                    dupCheck = profile.ankiDupCheck,
+                    onLongPressAdd = if (isThisCardPicking) null else onEnterPickMode)
             }
             if (audioEnabled && !chromeStyle.audioBtnHidden) {
                 WordAudioButton(model.card.expression, model.card.reading, accent, btnColor, autoplay,

@@ -308,6 +308,9 @@ object AnkiCardCreator {
         mediaRequest: AnkiMediaRequest? = null,
         dictionaryOrder: List<String> = emptyList(),
         dictionaryCategories: Map<String, DictionaryCategory> = emptyMap(),
+        pickedDictionaries: List<String> = emptyList(),
+        suppressedCompanionDictionaries: Set<String> = emptySet(),
+        companionCategoryFallback: Map<String, String> = emptyMap(),
     ): AnkiResult {
         android.util.Log.d(TAG, "addToAnki: deck=$deck, model=$model, forceOpen=$forceOpen, glossaryIndex=$glossaryIndex")
 
@@ -400,7 +403,15 @@ object AnkiCardCreator {
                     dictionaryOrder = dictionaryOrder,
                     dictionaryCategories = dictionaryCategories,
                     sourceTitleByDirName = sourceTitleByDirName,
+                    pickedDictionaries = pickedDictionaries,
+                    suppressedCompanionDictionaries = suppressedCompanionDictionaries,
+                    companionCategoryFallback = companionCategoryFallback,
                 )
+            }
+            val screenshotPlaceholder = SCREENSHOT_MEDIA_PLACEHOLDER.takeIf { hasScreenshotMarker && screenshotBytes != null }
+            val coverPlaceholder = COVER_MEDIA_PLACEHOLDER.takeIf { hasCoverMarker && coverBytes != null }
+            val sentenceAudioPlaceholder = SENTENCE_AUDIO_MEDIA_PLACEHOLDER.takeIf {
+                hasSentenceAudioMarker && sentenceAudioPreparation is AnkiSentenceAudioPreparation.Ready
             }
             val fieldsWithPlaceholders = withContext(Dispatchers.Default) {
                 buildFields(
@@ -408,16 +419,16 @@ object AnkiCardCreator {
                     fieldMap,
                     cloze,
                     media,
-                    SCREENSHOT_MEDIA_PLACEHOLDER.takeIf { hasScreenshotMarker },
+                    screenshotPlaceholder,
                     WORD_AUDIO_MEDIA_PLACEHOLDER.takeIf { hasWordAudioMarker },
-                    SENTENCE_AUDIO_MEDIA_PLACEHOLDER.takeIf { hasSentenceAudioMarker },
+                    sentenceAudioPlaceholder,
                     selectedDict,
                     popupSelection,
                     glossaryIndex,
                     styles,
                     exportMedia,
                     exportOptions,
-                    coverFilename = COVER_MEDIA_PLACEHOLDER.takeIf { hasCoverMarker },
+                    coverFilename = coverPlaceholder,
                 )
             }
             val tagsWithPlaceholders = withContext(Dispatchers.Default) {
@@ -430,16 +441,16 @@ object AnkiCardCreator {
                             result,
                             cloze,
                             media,
-                            SCREENSHOT_MEDIA_PLACEHOLDER.takeIf { hasScreenshotMarker },
+                            screenshotPlaceholder,
                             WORD_AUDIO_MEDIA_PLACEHOLDER.takeIf { hasWordAudioMarker },
-                            SENTENCE_AUDIO_MEDIA_PLACEHOLDER.takeIf { hasSentenceAudioMarker },
+                            sentenceAudioPlaceholder,
                             selectedDict,
                             popupSelection,
                             glossaryIndex,
                             styles,
                             exportMedia,
                             exportOptions,
-                            coverFilename = COVER_MEDIA_PLACEHOLDER.takeIf { hasCoverMarker },
+                            coverFilename = coverPlaceholder,
                         )
                     }
             }
@@ -629,15 +640,29 @@ object AnkiCardCreator {
         private val nonExcludedGlossaries: Array<GlossaryEntry>,
         private val categoriesByName: Map<String, DictionaryCategory>,
         private val categoriesByNormalizedName: Map<String, DictionaryCategory>,
+        val pickedDictionaries: List<String> = emptyList(),
+        private val suppressedCompanionDictionaries: Set<String> = emptySet(),
+        private val companionCategoryFallback: Map<String, String> = emptyMap(),
     ) {
+        private val pickedRankByName: Map<String, Int> =
+            pickedDictionaries.withIndex().associate { (index, name) -> name to index }
+
         fun categoryFor(dictName: String): DictionaryCategory {
             if (dictName.isBlank()) return DictionaryCategory.NONE
-            categoriesByName[dictName]?.let { return it }
-            return categoriesByNormalizedName[normalizeDictionaryName(dictName)] ?: DictionaryCategory.NONE
+            val direct = categoriesByName[dictName]
+                ?: categoriesByNormalizedName[normalizeDictionaryName(dictName)]
+                ?: DictionaryCategory.NONE
+            if (direct != DictionaryCategory.NONE && direct != DictionaryCategory.EXCLUDE) return direct
+            val fallbackBase = companionCategoryFallback[dictName] ?: return direct
+            val inherited = categoriesByName[fallbackBase]
+                ?: categoriesByNormalizedName[normalizeDictionaryName(fallbackBase)]
+                ?: DictionaryCategory.NONE
+            return if (inherited != DictionaryCategory.NONE && inherited != DictionaryCategory.EXCLUDE) inherited else direct
         }
 
         // The general {glossary} family always exports every non-excluded dictionary;
-        // the popup's selected dictionary only affects the selected-glossary markers.
+        // when Pick Mode synced a full ↔ [NE] companion pair, suppressed full counterparts
+        // are omitted here so {glossary} never double-exports both versions.
         fun glossariesForGeneral(glossaryIndex: Int?): Array<GlossaryEntry> {
             if (orderedGlossaries.isEmpty()) return emptyArray()
             if (glossaryIndex != null && glossaryIndex >= 0) {
@@ -653,11 +678,38 @@ object AnkiCardCreator {
                 val entry = orderedGlossaries.getOrNull(glossaryIndex)
                 return if (entry != null) arrayOf(entry) else emptyArray()
             }
-            return nonExcludedGlossaries
+            if (pickedRankByName.isEmpty()) return nonExcludedGlossaries
+            return prioritizePicked(nonExcludedGlossaries)
         }
 
-        fun glossariesForCategory(category: DictionaryCategory): Array<GlossaryEntry> =
-            orderedGlossaries.filter { categoryFor(it.dictName) == category }.toTypedArray()
+        fun glossariesForCategory(category: DictionaryCategory): Array<GlossaryEntry> {
+            val matched = orderedGlossaries.filter { entry ->
+                entry.dictName !in suppressedCompanionDictionaries && categoryFor(entry.dictName) == category
+            }.toTypedArray()
+            return if (pickedRankByName.isEmpty()) matched else prioritizePicked(matched)
+        }
+
+        fun preferredPickedDictionary(): String? =
+            pickedDictionaries.firstOrNull { dict -> orderedGlossaries.any { it.dictName == dict } }
+
+        fun pickRankForSingleGlossaryMarker(marker: String): Int? {
+            if (pickedRankByName.isEmpty()) return null
+            val parsed = parseSingleGlossaryMarkerSpec(marker) ?: return null
+            val filter = parsed.dictionaryFilter ?: return null
+            val matched = filterGlossariesByDictionary(orderedGlossaries, filter)
+            if (matched.isEmpty()) return null
+            return matched.mapNotNull { pickedRankByName[it.dictName] }.minOrNull()
+        }
+
+        private fun prioritizePicked(entries: Array<GlossaryEntry>): Array<GlossaryEntry> =
+            entries.withIndex()
+                .sortedWith(
+                    compareBy<IndexedValue<GlossaryEntry>> { indexed ->
+                        pickedRankByName[indexed.value.dictName] ?: Int.MAX_VALUE
+                    }.thenBy { it.index },
+                )
+                .map { it.value }
+                .toTypedArray()
 
         fun firstNonExcludedDictionaryName(): String? =
             nonExcludedGlossaries.firstOrNull()?.dictName
@@ -665,14 +717,22 @@ object AnkiCardCreator {
         companion object {
             private val REVISION_SUFFIX_REGEX = Regex("""\s*\[[^]]+]\s*$""")
 
-            private fun normalizeDictionaryName(name: String): String =
-                name.trim().replace(REVISION_SUFFIX_REGEX, "")
+            internal fun normalizeDictionaryName(name: String): String {
+                val trimmed = name.trim()
+                val match = REVISION_SUFFIX_REGEX.find(trimmed) ?: return trimmed
+                // Never strip no-examples companion markers like [NE] / [no examples].
+                if (MeaningPicker.isNoExamplesDictionaryName(match.value)) return trimmed
+                return trimmed.substring(0, match.range.first).trimEnd()
+            }
 
             fun create(
                 glossaries: Array<GlossaryEntry>,
                 dictionaryOrder: List<String> = emptyList(),
                 dictionaryCategories: Map<String, DictionaryCategory> = emptyMap(),
                 sourceTitleByDirName: Map<String, String> = emptyMap(),
+                pickedDictionaries: List<String> = emptyList(),
+                suppressedCompanionDictionaries: Set<String> = emptySet(),
+                companionCategoryFallback: Map<String, String> = emptyMap(),
             ): DictionaryExportOptions {
                 val categoriesByName = linkedMapOf<String, DictionaryCategory>()
                 val categoriesByNormalizedName = linkedMapOf<String, DictionaryCategory>()
@@ -682,7 +742,7 @@ object AnkiCardCreator {
                     categoriesByNormalizedName.putIfAbsent(normalizeDictionaryName(dirName), category)
                     if (sourceTitle != null) {
                         categoriesByName[sourceTitle] = category
-                        categoriesByNormalizedName[normalizeDictionaryName(sourceTitle)] = category
+                        categoriesByNormalizedName.putIfAbsent(normalizeDictionaryName(sourceTitle), category)
                     }
                 }
 
@@ -713,10 +773,13 @@ object AnkiCardCreator {
                         .toTypedArray()
                 }
 
-                val nonExcluded = if (categoriesByName.isEmpty()) {
+                val pickedSet = pickedDictionaries.toSet()
+                val nonExcluded = if (categoriesByName.isEmpty() && suppressedCompanionDictionaries.isEmpty()) {
                     orderedGlossaries
                 } else {
                     orderedGlossaries.filter { entry ->
+                        if (entry.dictName in suppressedCompanionDictionaries) return@filter false
+                        if (entry.dictName in pickedSet) return@filter true
                         val category = categoriesByName[entry.dictName]
                             ?: categoriesByNormalizedName[normalizeDictionaryName(entry.dictName)]
                             ?: DictionaryCategory.NONE
@@ -729,6 +792,9 @@ object AnkiCardCreator {
                     nonExcludedGlossaries = nonExcluded,
                     categoriesByName = categoriesByName,
                     categoriesByNormalizedName = categoriesByNormalizedName,
+                    pickedDictionaries = pickedDictionaries,
+                    suppressedCompanionDictionaries = suppressedCompanionDictionaries,
+                    companionCategoryFallback = companionCategoryFallback,
                 )
             }
         }
@@ -793,12 +859,18 @@ object AnkiCardCreator {
         dictionaryOrder: List<String> = emptyList(),
         dictionaryCategories: Map<String, DictionaryCategory> = emptyMap(),
         sourceTitleByDirName: Map<String, String> = emptyMap(),
+        pickedDictionaries: List<String> = emptyList(),
+        suppressedCompanionDictionaries: Set<String> = emptySet(),
+        companionCategoryFallback: Map<String, String> = emptyMap(),
     ): String {
         val exportOptions = DictionaryExportOptions.create(
             glossaries = result.term.glossaries,
             dictionaryOrder = dictionaryOrder,
             dictionaryCategories = dictionaryCategories,
             sourceTitleByDirName = sourceTitleByDirName,
+            pickedDictionaries = pickedDictionaries,
+            suppressedCompanionDictionaries = suppressedCompanionDictionaries,
+            companionCategoryFallback = companionCategoryFallback,
         )
         return formatField(
             template = template,
@@ -844,10 +916,22 @@ object AnkiCardCreator {
     ): String {
         if (template.isBlank()) return ""
         return MARKER_PATTERN.replace(template) { match ->
-            val candidates = match.groupValues[1]
+            val rawCandidates = match.groupValues[1]
                 .split('|')
                 .map { it.trim() }
                 .filter { it.isNotEmpty() }
+            val candidates = if (exportOptions.pickedDictionaries.isNotEmpty() && rawCandidates.size > 1) {
+                val ranked = rawCandidates.mapIndexed { idx, candidate ->
+                    Triple(candidate, exportOptions.pickRankForSingleGlossaryMarker(candidate), idx)
+                }
+                val preferred = ranked.filter { it.second != null }
+                    .sortedWith(compareBy<Triple<String, Int?, Int>> { it.second }.thenBy { it.third })
+                    .map { it.first }
+                val rest = ranked.filter { it.second == null }.map { it.first }
+                if (preferred.isNotEmpty()) preferred + rest else rawCandidates
+            } else {
+                rawCandidates
+            }
             var rendered = ""
             for (candidate in candidates) {
                 val value = renderMarker(
@@ -1218,7 +1302,7 @@ object AnkiCardCreator {
         }
         Marker.POPUP_SELECTION_TEXT -> popupSelection?.let { escapeHtmlWithLineBreaks(it) } ?: ""
         Marker.SELECTED_GLOSSARY -> {
-            val selected = selectedDict?.takeIf { it.isNotBlank() }
+            val selected = selectedDict?.takeIf { it.isNotBlank() } ?: exportOptions.preferredPickedDictionary()
             if (selected != null) {
                 buildGlossary(
                     exportOptions.orderedGlossaries,
@@ -1241,7 +1325,7 @@ object AnkiCardCreator {
             }
         }
         Marker.SELECTED_GLOSSARY_FIRST_FALLBACK -> {
-            val selected = selectedDict?.takeIf { it.isNotBlank() }
+            val selected = selectedDict?.takeIf { it.isNotBlank() } ?: exportOptions.preferredPickedDictionary()
             if (selected != null) {
                 buildGlossary(
                     exportOptions.orderedGlossaries,
@@ -1264,7 +1348,7 @@ object AnkiCardCreator {
             }
         }
         Marker.SELECTED_GLOSSARY_NO_FALLBACK -> {
-            val selected = selectedDict?.takeIf { it.isNotBlank() }
+            val selected = selectedDict?.takeIf { it.isNotBlank() } ?: exportOptions.preferredPickedDictionary()
             if (selected != null) {
                 buildGlossary(
                     exportOptions.orderedGlossaries,
@@ -1298,17 +1382,21 @@ object AnkiCardCreator {
             ?: ""
     }
 
-    private fun parseSingleGlossaryMarker(
-        marker: String,
-        glossaries: Array<GlossaryEntry>,
-        styles: List<DictionaryStyle>,
-        exportMedia: ExportMediaContext?,
-    ): String? {
+    private data class SingleGlossaryMarkerSpec(
+        val dictionaryFilter: String?,
+        val isAll: Boolean,
+        val hasBrief: Boolean,
+        val hasFirst: Boolean,
+        val hasPlain: Boolean,
+        val noDictTag: Boolean,
+    )
+
+    private fun parseSingleGlossaryMarkerSpec(marker: String): SingleGlossaryMarkerSpec? {
         val prefix = "single-glossary-"
         if (!marker.startsWith(prefix)) return null
 
         val rest = marker.substring(prefix.length)
-        if (rest.isBlank()) return ""
+        if (rest.isBlank()) return SingleGlossaryMarkerSpec(null, false, false, false, false, false)
 
         val tokens = rest.split("-").toMutableList()
         var hasBrief = false
@@ -1342,25 +1430,50 @@ object AnkiCardCreator {
         }
 
         val dictName = tokens.joinToString("-").trim()
-        if (dictName.isEmpty()) return ""
-        val dictionaryFilter = dictName.takeUnless { it.equals("all", ignoreCase = true) }
+        if (dictName.isEmpty()) return SingleGlossaryMarkerSpec(null, false, hasBrief, hasFirst, hasPlain, noDictTag)
+        val isAll = dictName.equals("all", ignoreCase = true)
+        val dictionaryFilter = if (isAll) null else dictName
+        return SingleGlossaryMarkerSpec(dictionaryFilter, isAll, hasBrief, hasFirst, hasPlain, noDictTag)
+    }
 
-        if (hasPlain) {
-            val filtered = if (dictionaryFilter == null) {
-                glossaries
-            } else {
-                glossaries.filter { it.dictName.contains(dictionaryFilter, ignoreCase = true) }.toTypedArray()
-            }
-            val entries = if (hasFirst) firstDictionaryGlossaries(filtered) else filtered
-            return buildGlossaryPlain(entries, noDictTag = noDictTag)
+    // Prefer exact dictionary match (preserving [NE] vs full distinction), falling back
+    // to substring match when no exact match exists (e.g. shortened marker names).
+    private fun filterGlossariesByDictionary(
+        glossaries: Array<GlossaryEntry>,
+        dictionaryFilter: String?,
+    ): Array<GlossaryEntry> {
+        if (dictionaryFilter == null) return glossaries
+        val exact = glossaries.filter { it.dictName.equals(dictionaryFilter, ignoreCase = true) }
+        if (exact.isNotEmpty()) return exact.toTypedArray()
+        val normalizedFilter = DictionaryExportOptions.normalizeDictionaryName(dictionaryFilter)
+        val normalizedExact = glossaries.filter {
+            DictionaryExportOptions.normalizeDictionaryName(it.dictName).equals(normalizedFilter, ignoreCase = true)
+        }
+        if (normalizedExact.isNotEmpty()) return normalizedExact.toTypedArray()
+        return glossaries.filter { it.dictName.contains(dictionaryFilter, ignoreCase = true) }.toTypedArray()
+    }
+
+    private fun parseSingleGlossaryMarker(
+        marker: String,
+        glossaries: Array<GlossaryEntry>,
+        styles: List<DictionaryStyle>,
+        exportMedia: ExportMediaContext?,
+    ): String? {
+        val spec = parseSingleGlossaryMarkerSpec(marker) ?: return null
+        if (spec.dictionaryFilter == null && !spec.isAll) return ""
+
+        if (spec.hasPlain) {
+            val filtered = filterGlossariesByDictionary(glossaries, spec.dictionaryFilter)
+            val entries = if (spec.hasFirst) firstDictionaryGlossaries(filtered) else filtered
+            return buildGlossaryPlain(entries, noDictTag = spec.noDictTag)
         }
 
         return buildGlossary(
             glossaries,
-            brief = hasBrief,
-            noDictTag = noDictTag,
-            firstOnly = hasFirst,
-            dictionaryFilter = dictionaryFilter,
+            brief = spec.hasBrief,
+            noDictTag = spec.noDictTag,
+            firstOnly = spec.hasFirst,
+            dictionaryFilter = spec.dictionaryFilter,
             styles = styles,
             exportMedia = exportMedia,
         )
@@ -1663,11 +1776,7 @@ object AnkiCardCreator {
     ): String {
         if (glossaries.isEmpty()) return ""
 
-        val filteredGlossaries = if (dictionaryFilter != null) {
-            glossaries.filter { it.dictName.contains(dictionaryFilter, ignoreCase = true) }.toTypedArray()
-        } else {
-            glossaries
-        }
+        val filteredGlossaries = filterGlossariesByDictionary(glossaries, dictionaryFilter)
 
         if (filteredGlossaries.isEmpty()) return ""
         val entries = if (firstOnly) firstDictionaryGlossaries(filteredGlossaries) else filteredGlossaries

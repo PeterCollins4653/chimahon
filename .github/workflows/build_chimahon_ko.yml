@@ -47,6 +47,9 @@ jobs:
       - name: Fetch native dictionary dependencies
         run: bash scripts/fetch-native-dictionary-deps.sh
 
+      - name: Run dictionary, parser & meaning picker unit tests
+        run: ./gradlew :chimahon:testDebugUnitTest --tests "chimahon.dictionary.*" --tests "chimahon.anki.MeaningPickerTest" --tests "chimahon.anki.AnkiFallbackMarkerTest" --tests "chimahon.anki.AnkiCardCreatorSentenceAudioTest" --tests "chimahon.anki.AnkiMonolingualBilingualTest"
+
       - name: Build release APK
         run: ./gradlew assembleRelease
 

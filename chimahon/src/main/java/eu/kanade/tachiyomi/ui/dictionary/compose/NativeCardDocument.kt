@@ -4,6 +4,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -23,7 +24,13 @@ public class NativeCardFragment(val document: NativeGlossaryDocument, val dictio
     val left: Int = 0, val before: Int = 0, val after: Int = 0,
     val action: StructuredNode.Element? = null, val headword: String? = null,
     val background: Int = 0, val stripe: Int = 0, val tint: Int? = null,
-    val pieceIndex: Int = -1)
+    val pieceIndex: Int = -1,
+    val dimAlpha: Float = 1f,
+    /** 0 = none, 1 = unchecked circle, 2 = checked circle with checkmark. */
+    val pickBadge: Int = 0,
+    val badgeBorderColor: Int = 0,
+    val badgeFillColor: Int = 0,
+    val badgeCheckColor: Int = 0)
 
 private data class CardFill(override val x: Int, override val y: Int,
     override val width: Int, override val height: Int, val color: Int) : NativeGlossaryItem {
@@ -32,6 +39,53 @@ private data class CardFill(override val x: Int, override val y: Int,
         paint.style = Paint.Style.FILL
         paint.color = color
         canvas.drawRect(x.toFloat(), y.toFloat(), (x + width).toFloat(), (y + height).toFloat(), paint)
+    }
+}
+
+private data class PickCheckBadge(
+    override val x: Int,
+    override val y: Int,
+    override val width: Int,
+    override val height: Int,
+    val checked: Boolean,
+    val borderColor: Int,
+    val fillColor: Int,
+    val checkColor: Int,
+    val density: Float,
+) : NativeGlossaryItem {
+    override fun moved(dx: Int, dy: Int) = copy(x = x + dx, y = y + dy)
+    override fun draw(canvas: Canvas, paint: Paint) {
+        val prevStyle = paint.style
+        val prevColor = paint.color
+        val prevStrokeWidth = paint.strokeWidth
+        val prevCap = paint.strokeCap
+        val prevJoin = paint.strokeJoin
+        val cx = x + width / 2f
+        val cy = y + height / 2f
+        val r = minOf(width, height) / 2f - 1f * density
+        if (checked) {
+            paint.style = Paint.Style.FILL
+            paint.color = fillColor
+            canvas.drawCircle(cx, cy, r, paint)
+            paint.style = Paint.Style.STROKE
+            paint.color = checkColor
+            paint.strokeWidth = 1.8f * density
+            paint.strokeCap = Paint.Cap.ROUND
+            paint.strokeJoin = Paint.Join.ROUND
+            val s = r * 0.55f
+            canvas.drawLine(cx - s * 0.85f, cy + s * 0.05f, cx - s * 0.15f, cy + s * 0.72f, paint)
+            canvas.drawLine(cx - s * 0.15f, cy + s * 0.72f, cx + s * 0.92f, cy - s * 0.58f, paint)
+        } else {
+            paint.style = Paint.Style.STROKE
+            paint.color = borderColor
+            paint.strokeWidth = 1.4f * density
+            canvas.drawCircle(cx, cy, r, paint)
+        }
+        paint.style = prevStyle
+        paint.color = prevColor
+        paint.strokeWidth = prevStrokeWidth
+        paint.strokeCap = prevCap
+        paint.strokeJoin = prevJoin
     }
 }
 
@@ -61,23 +115,51 @@ public fun placeNativeCard(fragments: List<NativeCardFragment>, visible: Boolean
         if (!visible[i] || fragment.document.height <= 0) return@forEachIndexed
         val x = placed[i * 4].roundToInt()
         val y = placed[i * 4 + 1].roundToInt()
-        if (fragment.background ushr 24 != 0) items.add(CardFill(x, y, fragment.document.width,
+        val fragDensity = fragment.document.density.density
+        val boxX = if (fragment.pickBadge != 0) (x - (6 * fragDensity).roundToInt()).coerceAtLeast(0) else x
+        val fillWidth = if (fragment.pickBadge != 0) (width - boxX).coerceAtLeast(fragment.document.width) else fragment.document.width
+        if (fragment.background ushr 24 != 0) items.add(CardFill(boxX, y, fillWidth,
             fragment.document.height, fragment.background))
-        if (fragment.stripe ushr 24 != 0) items.add(CardFill(x, y,
-            (4 * fragment.document.density.density).roundToInt(), fragment.document.height, fragment.stripe))
+        if (fragment.stripe ushr 24 != 0) items.add(CardFill(boxX, y,
+            (3 * fragDensity).roundToInt().coerceAtLeast(1), fragment.document.height, fragment.stripe))
         fragment.document.items.forEach { item ->
-            val source = when {
+            var source = when {
                 item is NativeGlossaryDetails -> item.copy(pieceIndex = fragment.pieceIndex)
                 item is NativeCommandSurface && fragment.tint != null -> item.tinted(fragment.tint)
                 else -> item
             }
+            if (source is NativeCommandSurface && fragment.dimAlpha < 0.999f) {
+                source = source.dimmed(fragment.dimAlpha)
+            }
             val moved = (if (source is NativeCommandSurface && fragment.headword != null)
                 source.asHeadword(fragment.headword) else source).moved(x, y)
-            items.add(if (moved is NativeGlossaryImage) moved.copy(source = moved.source.copy(
-                attributes = moved.source.attributes.copy(properties = moved.source.attributes.properties +
-                    ("cardDictionary" to fragment.dictionary)))) else moved)
+            items.add(if (moved is NativeGlossaryImage) moved.copy(
+                source = moved.source.copy(
+                    attributes = moved.source.attributes.copy(properties = moved.source.attributes.properties +
+                        ("cardDictionary" to fragment.dictionary)),
+                ),
+                alpha = fragment.dimAlpha,
+            ) else moved)
         }
-        fragment.action?.let { items.add(NativeGlossaryDisclosure(x, y, fragment.document.width,
+        if (fragment.pickBadge != 0) {
+            val badgeSize = (18 * fragDensity).roundToInt().coerceAtLeast(12)
+            val badgeX = (boxX + fillWidth - badgeSize - (2 * fragDensity).roundToInt()).coerceAtLeast(boxX)
+            val badgeY = y + (2 * fragDensity).roundToInt()
+            items.add(
+                PickCheckBadge(
+                    x = badgeX,
+                    y = badgeY,
+                    width = badgeSize,
+                    height = badgeSize,
+                    checked = fragment.pickBadge == 2,
+                    borderColor = fragment.badgeBorderColor,
+                    fillColor = fragment.badgeFillColor,
+                    checkColor = fragment.badgeCheckColor,
+                    density = fragDensity,
+                ),
+            )
+        }
+        fragment.action?.let { items.add(NativeGlossaryDisclosure(boxX, y, fillWidth,
             fragment.document.height, it)) }
     }
     val first = fragments.first().document
@@ -105,18 +187,19 @@ public fun NativeDocumentContent(document: NativeGlossaryDocument, dictionary: S
     modifier: Modifier = Modifier, onLongAction: ((StructuredNode.Element) -> Unit)? = null,
     onKanjiLookup: ((String) -> Unit)? = null, onRecursiveLookup: ((NativeGlossaryHit) -> Unit)? = null,
     onDetails: ((NativeGlossaryDetails) -> Unit)? = null, onTextSelectionChanged: ((String?) -> Unit)? = null,
-    onSelectionControllerChanged: ((NativeSelectionController?) -> Unit)? = null) {
+    onSelectionControllerChanged: ((NativeSelectionController?) -> Unit)? = null,
+    pickModeActive: Boolean = false) {
     val selection = LocalNativeRecursiveSelection.current
     if (document.images.isEmpty()) {
         AndroidView(modifier = modifier, factory = { createNativeGlossaryView(it, document) }, update = {
-            it.bind(document, dictionary, onLookup, onAction, onLongAction, onKanjiLookup, onRecursiveLookup, selection, onDetails, onTextSelectionChanged, onSelectionControllerChanged)
+            it.bind(document, dictionary, onLookup, onAction, onLongAction, onKanjiLookup, onRecursiveLookup, selection, onDetails, onTextSelectionChanged, onSelectionControllerChanged, pickModeActive)
         })
         return
     }
     val media = LocalMediaDataUris.current
     Layout(modifier = modifier, content = {
         AndroidView(factory = { createNativeGlossaryView(it, document) }, update = {
-            it.bind(document, dictionary, onLookup, onAction, onLongAction, onKanjiLookup, onRecursiveLookup, selection, onDetails, onTextSelectionChanged, onSelectionControllerChanged)
+            it.bind(document, dictionary, onLookup, onAction, onLongAction, onKanjiLookup, onRecursiveLookup, selection, onDetails, onTextSelectionChanged, onSelectionControllerChanged, pickModeActive)
         })
         document.images.forEach { image ->
             val props = image.source.attributes.properties
@@ -130,11 +213,11 @@ public fun NativeDocumentContent(document: NativeGlossaryDocument, dictionary: S
                 null
             }
             val useRenderEffect = !cssFilter.isNullOrBlank() && android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S
-            val imageModifier = if (useRenderEffect) {
+            val imageModifier = (if (useRenderEffect) {
                 CssFilterSupport.applyToModifier(Modifier, cssFilter)
             } else {
                 Modifier
-            }
+            }).let { base -> if (image.alpha < 0.999f) base.alpha(image.alpha) else base }
             val effectiveColorFilter = when {
                 monochromeTint != null -> monochromeTint
                 !cssFilter.isNullOrBlank() && !useRenderEffect -> CssFilterSupport.colorFilterForApiBelow31(cssFilter)

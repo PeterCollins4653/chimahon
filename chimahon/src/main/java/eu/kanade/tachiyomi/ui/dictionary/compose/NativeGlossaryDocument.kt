@@ -24,6 +24,7 @@ public data class NativeGlossaryImage(
     override val width: Int,
     override val height: Int,
     val source: StructuredNode.Element,
+    val alpha: Float = 1f,
 ) : NativeGlossaryItem {
     override fun moved(dx: Int, dy: Int) = copy(x = x + dx, y = y + dy)
     override fun draw(canvas: Canvas, paint: Paint) = Unit

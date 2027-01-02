@@ -72,6 +72,7 @@ import chimahon.anki.AnkiCardCreator
 import chimahon.anki.AnkiMediaRequest
 import chimahon.anki.AnkiMediaWarning
 import chimahon.anki.AnkiResult
+import chimahon.anki.MeaningPicker
 import chimahon.util.ImageEncoder
 import eu.kanade.tachiyomi.ui.dictionary.buildKanjiEntryJson
 import eu.kanade.tachiyomi.ui.dictionary.compose.DictionaryEntryCompose
@@ -252,12 +253,15 @@ fun OcrLookupPopup(
     var contentReady by remember { mutableStateOf(false) }
     var nativeTextSelectionActive by remember { mutableStateOf(false) }
     var activeSelectionController by remember { mutableStateOf<NativeSelectionController?>(null) }
+    var pickModeExitAction by remember { mutableStateOf<(() -> Unit)?>(null) }
     LaunchedEffect(visible, lookupString) {
         if (!visible) {
             nativeTextSelectionActive = false
             activeSelectionController = null
+            pickModeExitAction = null
         } else {
             activeSelectionController = null
+            pickModeExitAction = null
         }
     }
     var readyNativeFrameId by remember(visible) { mutableStateOf<String?>(null) }
@@ -890,6 +894,124 @@ fun OcrLookupPopup(
         }
     }
 
+    fun performPickedAnkiLookup(projected: MeaningPicker.ProjectedMiningResult) {
+        val result = projected.result
+        val expression = result.term.expression
+        if (expression in pendingAnkiExpressions) return
+        val miningFrame = currentFrame
+        val miningFrameId = miningFrame?.id
+        val miningSentence = miningFrame?.sentence ?: fullText
+        val miningOffset = result.matched
+            .takeIf { it.isNotBlank() }
+            ?.let { miningSentence.indexOf(it) }
+            ?.takeIf { it >= 0 }
+            ?: (miningFrame?.sentenceOffset ?: charOffset)
+
+        fun updateStatus(expression: String, noteId: Long? = null) {
+            val targetId = miningFrameId ?: currentFrame?.id ?: return
+            val stack = lookupStackState.stack.toMutableList()
+            val frameIndex = stack.indexOfFirst { it.id == targetId }
+            if (frameIndex >= 0) {
+                val frame = stack[frameIndex]
+                val newExisting = frame.existingExpressions + expression
+                val newCardIds = noteId?.let { frame.existingCardIds + (expression to it) } ?: frame.existingCardIds
+                stack[frameIndex] = frame.copy(
+                    existingExpressions = newExisting,
+                    existingCardIds = newCardIds,
+                )
+                lookupStackState = lookupStackState.copy(stack = stack)
+            }
+        }
+
+        val shouldUseCropMode = screenshotFieldMapped && cropMode == "crop" && onCropTriggered != null
+        pendingAnkiExpressions = pendingAnkiExpressions + expression
+        miningScope.launch {
+            try {
+                val screenshotBytes = if (shouldUseCropMode) {
+                    null
+                } else if (
+                    screenshotFieldMapped &&
+                    cropMode == chimahon.anki.AnkiScreenshotMode.ANIMATED_SCENE.storageValue &&
+                    onRequestAnimatedScene != null
+                ) {
+                    onRequestAnimatedScene.invoke()
+                } else if (screenshotFieldMapped && cropMode != "no_screenshot") {
+                    onRequestScreenshot?.invoke()?.let { ImageEncoder.encode(it) }?.bytes
+                } else {
+                    null
+                }
+                val coverBytes = if (coverFieldMapped) onRequestCover?.invoke() else null
+                val sentenceAudioBytes = if (sentenceAudioFieldMapped && mediaRequest == null) {
+                    onRequestSentenceAudio?.invoke()
+                } else {
+                    null
+                }
+                val ankiResult = AnkiCardCreator.addToAnki(
+                    context = context,
+                    result = result,
+                    deck = ankiDeck,
+                    model = ankiModel,
+                    fieldMapJson = ankiFieldMap,
+                    tags = ankiTags,
+                    dupCheck = ankiDupCheck,
+                    dupScope = ankiDupScope,
+                    dupAction = ankiDupAction,
+                    sentence = miningSentence,
+                    offset = miningOffset,
+                    media = mediaInfo,
+                    screenshotBytes = screenshotBytes,
+                    coverBytes = coverBytes,
+                    sentenceAudioBytes = sentenceAudioBytes,
+                    selection = result.matched,
+                    styles = styles,
+                    forceOpen = false,
+                    type = type,
+                    syncOnCreate = ankiSyncOnCreate,
+                    profileId = activeProfile.id,
+                    titleId = titleId,
+                    mediaRequest = mediaRequest,
+                    dictionaryOrder = activeProfile.dictionaryOrder,
+                    dictionaryCategories = activeProfile.dictionaryCategoryMap(),
+                    pickedDictionaries = projected.pickedDictionaries,
+                    suppressedCompanionDictionaries = projected.suppressedCompanionDictionaries,
+                    companionCategoryFallback = projected.companionCategoryFallback,
+                )
+                withContext(kotlinx.coroutines.Dispatchers.Main) {
+                    when (ankiResult) {
+                        is AnkiResult.Success -> {
+                            updateStatus(result.term.expression, ankiResult.noteId)
+                            onAnkiMediaWarnings(ankiResult.mediaWarnings)
+                            if (shouldUseCropMode) {
+                                dismissPopup()
+                                onCropTriggered?.invoke(ankiResult.noteId, null)
+                            } else {
+                                context.toast(MR.strings.anki_card_added)
+                            }
+                        }
+                        is AnkiResult.CardExists -> {
+                            updateStatus(result.term.expression, ankiResult.noteId)
+                            context.toast(MR.strings.anki_card_exists)
+                        }
+                        is AnkiResult.OpenCard -> {
+                            updateStatus(result.term.expression, ankiResult.noteId)
+                            chimahon.anki.AnkiDroidBridge(context).guiBrowseNotes(ankiResult.noteIds)
+                            (context as? eu.kanade.tachiyomi.ui.dictionary.ScreenLookupService)?.dismissOverlay()
+                        }
+                        is AnkiResult.PermissionDenied -> context.toast(MR.strings.pref_anki_permission_denied)
+                        is AnkiResult.Error -> context.toast(
+                            context.stringResource(MR.strings.anki_card_error, ankiResult.message),
+                        )
+                        is AnkiResult.NotConfigured -> context.toast(MR.strings.anki_not_configured)
+                    }
+                }
+            } finally {
+                withContext(kotlinx.coroutines.Dispatchers.Main + kotlinx.coroutines.NonCancellable) {
+                    pendingAnkiExpressions = pendingAnkiExpressions - expression
+                }
+            }
+        }
+    }
+
     // Impl stays fresh per recomposition (it captures the current `performAnkiLookup`
     // instance, which closes over the current results/frame/field-map); the ref + remembered
     // wrapper give downstream a stable identity. Remembering the forwarding lambda directly
@@ -905,6 +1027,19 @@ fun OcrLookupPopup(
     val onAnkiLookup: ((Int, Int?, String?, String?, Boolean) -> Unit)? = remember(ankiEnabled) {
         if (ankiEnabled) {
             { a, b, c, d, e -> onAnkiLookupRef.value?.invoke(a, b, c, d, e) }
+        } else {
+            null
+        }
+    }
+    val onPickedAnkiLookupImpl: ((MeaningPicker.ProjectedMiningResult) -> Unit)? = if (ankiEnabled) {
+        { projected -> performPickedAnkiLookup(projected) }
+    } else {
+        null
+    }
+    val onPickedAnkiLookupRef = rememberUpdatedState(onPickedAnkiLookupImpl)
+    val onPickedAnkiLookup: ((MeaningPicker.ProjectedMiningResult) -> Unit)? = remember(ankiEnabled) {
+        if (ankiEnabled) {
+            { projected -> onPickedAnkiLookupRef.value?.invoke(projected) }
         } else {
             null
         }
@@ -1369,7 +1504,7 @@ fun OcrLookupPopup(
                     awaitPointerEventScope {
                         while (true) {
                             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-                            if (nativeTextSelectionActive) continue
+                            if (nativeTextSelectionActive || pickModeExitAction != null) continue
                             if (showRecursiveChrome && recursiveNavMode != "stack" &&
                                 headerTabScrollState.maxValue > 0 && down.position.y < headerTabsHeightPx
                             ) {
@@ -1381,7 +1516,7 @@ fun OcrLookupPopup(
                             var axisLock = 0 // 0 = undecided, 1 = horizontal (dismiss), -1 = vertical (scroll)
                             while (true) {
                                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                                if (nativeTextSelectionActive || event.changes.count { it.pressed } > 1) {
+                                if (nativeTextSelectionActive || pickModeExitAction != null || event.changes.count { it.pressed } > 1) {
                                     break
                                 }
                                 val change = event.changes.firstOrNull { it.id == down.id } ?: break
@@ -1525,6 +1660,7 @@ fun OcrLookupPopup(
                             scrollBehavior = scrollBehavior,
                             showNavigationButtons = showNavigationButtons,
                             onAnkiLookup = onAnkiLookup,
+                            onPickedAnkiLookup = onPickedAnkiLookup,
                             onRecursiveLookup = onRecursiveLookup,
                             onTabSelect = onTabSelect,
                             onBack = onBack,
@@ -1536,6 +1672,7 @@ fun OcrLookupPopup(
                             requestFocusOnMount = true,
                             onTextSelectionActiveChange = { nativeTextSelectionActive = it },
                             onSelectionControllerChanged = { activeSelectionController = it },
+                            onPickModeExitReady = { pickModeExitAction = it },
                             modifier = Modifier.fillMaxSize(),
                         )
                         }
@@ -1557,9 +1694,12 @@ fun OcrLookupPopup(
         if (usePopup) {
             Popup(
                 offset = IntOffset(layoutResult.x.roundToInt(), layoutResult.y.roundToInt()),
-                onDismissRequest = { dismissPopup() },
+                onDismissRequest = {
+                    val exitPickMode = pickModeExitAction
+                    if (exitPickMode != null) exitPickMode() else dismissPopup()
+                },
                 properties = PopupProperties(
-                    focusable = dismissOnOutsideTap || nativeTextSelectionActive,
+                    focusable = dismissOnOutsideTap || nativeTextSelectionActive || pickModeExitAction != null,
                     dismissOnClickOutside = dismissOnOutsideTap,
                 ),
             ) {
